@@ -39,8 +39,8 @@ Multi concept is unchanged.
 **Multi concept rule, Step 2 (20 Nov 2026)** — a Q1 is allowed only when it also meets the minimum per-day sell-thru (first
 3 weeks) of its Entry / Mid / Fashion type: **Entry 2.0 %, Mid 1.5 %, Fashion 1.5 %/day** ("at least"; `EmfMapping.MinPdstr`).
 Q1 below the minimum → **Block**; the option's Brand × MC × Flag × MRP not in the mapping → **Hold** "Planner has not
-maintained this MC-MRP in the master." BOBs: all other colours must rank Q1 and the minimum is checked on the **oldest**
-other colour (most weeks on floor). Q2–Q4, WOF below the gate, no peer pool and new articles are not checked (Block /
+maintained this MC-MRP in the master." BOBs: (since 30 Nov 2026) the minimum is checked on the
+**average** of the other colours (see Step 3). Q2–Q4, WOF below the gate, no peer pool and new articles are not checked (Block /
 Allow as before). The flag NON-BOGO of the data files matches the mapping's "Normal". PO Assessment: not maintained →
 Cannot Validate, below the minimum → Cancel. SAP: HOLD `EMF_NOT_MAINTAINED` (EMF-00), BLOCK rule id `BLOCK-EMF-MIN`.
 **Upload the mapping before deploying Step 2** — without it every multi concept Q1 is a Hold.
@@ -52,12 +52,15 @@ selling at or below it (`BsrPeerRank.Band`; `quartile_` now holds the band).
   reason dialog, "Don't raise" saves nothing); it waits on the Approvals page for the **B&M Head** —
   `PoGovSettings:BmHeadEmail` / `BmHeadName` in `POGovApi/appsettings.json` (empty = an admin decides) — and only the B&M Head
   and admins can approve or reject it. **From 27 Nov 2026 it must meet the Entry / Mid / Fashion minimum first** (below →
-  Block `BLOCK-EMF-MIN`, not mapped → Hold `EMF_NOT_MAINTAINED`; BOBs: on the oldest other colour); the < 1 %/day absolute
+  Block `BLOCK-EMF-MIN`, not mapped → Hold `EMF_NOT_MAINTAINED`); the < 1 %/day absolute
   block still applies. Card view (reference image, 27 Nov): "Step 3 — Rank in peer group (P percentile — N styles, Brand +
   MC + MRP + Flag)", a Block / Exception / Allow bar (0–70 / 70–80 / 80–100), "Step 4 — EMF minimum" box; the exception is orange.
 * **Below the top 30 %** → **Block**.
-* BOBs: the **worst** band of the other colours decides (below 30 % Block, 20–30 % Exception, all top 20 % → Allow with the
-  minimum on the oldest colour).
+* BOBs — **revised rule, 30 Nov 2026** (agreed with Karthik): the **simple average** of the first-3-weeks per-day sell-thru
+  of the other colours with WOF ≥ 4w is ranked in the same peer group (Brand + MC + MRP + Flag) and checked against the
+  minimum: top 20 % + minimum → Allow, 20–30 % + minimum → Exception (B&M Head), below the top 30 % or below the minimum →
+  Block, not mapped → Hold. The card's Step 2 tile reads "Other Colours Avg PDSTR"; `rankNote` / `emfOn` name the colours
+  averaged. Each colour's own band is still listed in the sibling table.
 * PO Assessment: action "Exception — B&M Head". SAP: **HOLD `PEER_EXCEPTION` (EXC-L8) with `bm_head_required` = true and
   `route_to` = BMHEAD** (MRA Level 8); other codes keep their names with texts in bands.
 * GRC back-testing and the colour recommendations keep their own quartile measures (reports, not decisions).

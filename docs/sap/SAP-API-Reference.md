@@ -350,7 +350,7 @@ HOLD and BLOCK go to `BMHEAD` instead when `bm_head_required = true` (business r
 | ALLOW | `COVER_WITHIN_NORM` | COVER-00 | Stock + pending + this PO within the cover norm |
 | HOLD | `NO_PLAN_DATA` | PLAN-00 | No Plan Available: no F4 plan for the bucket in the requirement window — ask the planning team to add it (v1.1.6; was ALLOW) |
 | ALLOW | `PEER_Q1` | PEER-Q1 | Multi Concept: in the top 20 % of the options of the same Brand, MC, MRP and Flag, and sells at least the minimum of its Entry / Mid / Fashion type (Entry 2.0 %, Mid / Fashion 1.5 %/day) |
-| ALLOW | `BOBS_SIBLINGS_OK` | BOBS-01 | New colour of an existing option; every other colour (4+ weeks on floor) is in the top 20 % and the oldest meets the minimum |
+| ALLOW | `BOBS_SIBLINGS_OK` | BOBS-01 | New colour of an existing option; the average of the other colours (4+ weeks on floor) is in the top 20 % and meets the minimum |
 | ALLOW | `LOW_HISTORY` | WOF-00 | Too little selling history to judge |
 | ALLOW | `NO_PEER_POOL` | PEER-00 | No comparable styles |
 | ALLOW | `NEW_ARTICLE` | NEW-00 | New article (not in the tool's history) |
@@ -358,10 +358,10 @@ HOLD and BLOCK go to `BMHEAD` instead when `bm_head_required = true` (business r
 | WATCH | `MIX_BELOW_MIN` | MIX-01 | Colour share below the minimum mix (broken / cut size likely) |
 | HOLD | `COVER_NO_HEADROOM` | COVER-02 | Stock + pending already above the norm — no headroom (max 0) |
 | HOLD | `EMF_NOT_MAINTAINED` | EMF-00 | Multi Concept top-20 % option whose Brand × MC × Flag × MRP is not in the Entry / Mid / Fashion mapping — "Planner has not maintained this MC-MRP in the master" |
-| HOLD | `PEER_EXCEPTION` | EXC-L8 | Multi Concept 20–30 % band meeting its Entry / Mid / Fashion minimum (new colour: the worst other colour, the minimum on the oldest): exception for the **B&M Head** — the answer has `bm_head_required` = true and `route_to` = `BMHEAD`; SAP raises it at MRA Level 8 |
+| HOLD | `PEER_EXCEPTION` | EXC-L8 | Multi Concept 20–30 % band meeting its Entry / Mid / Fashion minimum (new colour: the average of the other colours): exception for the **B&M Head** — the answer has `bm_head_required` = true and `route_to` = `BMHEAD`; SAP raises it at MRA Level 8 |
 | BLOCK | `BLOCK` | BLOCK-PEER | Multi Concept: below the top 30 % of its peer group |
-| BLOCK | `BLOCK` | BLOCK-EMF-MIN | Multi Concept: top 20 % or 20–30 % but below the minimum of its Entry / Mid / Fashion type (new colour: the oldest other colour) |
-| BLOCK | `BLOCK` | BLOCK-BOBS | New colour of an existing option: another colour is below the top 30 % |
+| BLOCK | `BLOCK` | BLOCK-EMF-MIN | Multi Concept: top 20 % or 20–30 % but below the minimum of its Entry / Mid / Fashion type (new colour: the average of the other colours) |
+| BLOCK | `BLOCK` | BLOCK-BOBS | New colour of an existing option: the average of the other colours is below the top 30 % (revised rule, 30 Nov 2026) |
 | BLOCK | `BLOCK` | BLOCK-ABS | Absolute block: sell-thru below 1 %/day after 4+ weeks on floor |
 
 **Multi concept rule, Step 3 (23 Nov 2026):** percentile bands replace Q1–Q4. Top 20 % → ALLOW (with the minimum below),
@@ -370,12 +370,18 @@ raises at MRA Level 8 for the B&M Head — and below the top 30 % → BLOCK (`BL
 From 27 Nov 2026 a 20–30 % item reaches Level 8 only when it meets its minimum: below it → BLOCK `BLOCK-EMF-MIN`, not in the
 mapping → HOLD `EMF_NOT_MAINTAINED` (as for the top 20 %).
 
+**BOBs revised rule (30 Nov 2026):** for a new colour of an existing option the **simple average** of the per-day
+sell-thru (first 3 weeks) of the other colours with 4+ weeks on floor is ranked and checked instead of each colour:
+top 20 % + minimum → ALLOW `BOBS_SIBLINGS_OK`; 20–30 % + minimum → HOLD `PEER_EXCEPTION` (B&M Head); below the top 30 % →
+BLOCK `BLOCK-BOBS`; below the minimum → BLOCK `BLOCK-EMF-MIN`; not mapped → HOLD `EMF_NOT_MAINTAINED`. Reason texts start
+"New colour: the other colours average x.x%/day, …". Codes and rule ids are unchanged.
+
 **Multi concept rule, Step 1 (19 Nov 2026):** Multi Concept items are ALLOW (Q1) or BLOCK (Q2–Q4) — never WATCH. The
 codes `PEER_Q2`, `PEER_Q3`, `PEER_Q4`, `BOBS_SIBLING_LOW` and rule ids PEER-Q3-OK, PEER-Q3-GAP, PEER-Q4-WATCH, BOBS-02,
 BLOCK-Q4 are no longer sent (inactive in `SAP_REASON_CODES`).
 
 **Multi concept rule, Step 2 (20 Nov 2026):** a Q1 is ALLOW only when it also sells at least the minimum of its Entry / Mid /
-Fashion type (Entry 2.0 %, Mid / Fashion 1.5 % per day; new colour: the oldest other colour) — below it the item is BLOCK
+Fashion type (Entry 2.0 %, Mid / Fashion 1.5 % per day; new colour: the average of the other colours) — below it the item is BLOCK
 with rule_id `BLOCK-EMF-MIN`. When the planner has not maintained the item's Brand × MC × Flag × MRP in the Entry / Mid /
 Fashion mapping the item is **HOLD** with reason_code `EMF_NOT_MAINTAINED` (rule_id EMF-00, routed to Commercial).
 

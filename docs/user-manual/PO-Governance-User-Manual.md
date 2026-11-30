@@ -193,16 +193,15 @@ The **decisions**:
 | **Watch List** | Borderline — the category head must approve (Single Concept: colour share below 2 %, or no sale in F3). Not used for Multi Concept | Wait; the card shows "⏳ Awaiting <name>". The decision appears in **Requests** |
 | **Hold — Don't Raise** (Single Concept) | Stock + open POs already cover more than the norm; the reason shows the Max Permissible (often 0) | Do not raise, or raise at most the quantity shown |
 | **Hold — Don't Raise** (Multi Concept) | The option's MC-MRP is not in the Entry / Mid / Fashion mapping: "Planner has not maintained this MC-MRP in the master." | Ask the planner to maintain it, then request again |
-| **Exception — B&M Head** (Multi Concept) | The option is in the **20–30 % band** of its peers (new colour: the worst other colour) and meets its Entry / Mid / Fashion minimum | Type your reason to raise the exception (MRA Level 8) — it goes to the B&M Head for approval — or choose **Don't raise** (nothing is saved) |
-| **Block** | Multi Concept: below the top 30 % of its peers, in the top 20 % but below the minimum of its Entry / Mid / Fashion type, a new colour with another colour below the top 30 %, or sell-through below 1 %/day after 4+ weeks | Do not raise |
+| **Exception — B&M Head** (Multi Concept) | The option is in the **20–30 % band** of its peers (new colour: the average of the other colours) and meets its Entry / Mid / Fashion minimum | Type your reason to raise the exception (MRA Level 8) — it goes to the B&M Head for approval — or choose **Don't raise** (nothing is saved) |
+| **Block** | Multi Concept: below the top 30 % of its peers, in the top 30 % but below the minimum of its Entry / Mid / Fashion type, a new colour whose other colours average below the top 30 % or below the minimum, or sell-through below 1 %/day after 4+ weeks | Do not raise |
 | **Cannot Validate** | The article could not be identified (not in the masters) or the month is invalid | Check the GM and month; tell the planner if the article is missing |
 
 Single Concept cards show the key figures — **Op Stock, Mix %, Daily Rate, Colour STR, Max Permissible** — and
 **▼ Show Step-by-Step Computation** explains every step (stock, colour mix, month-by-month stock roll, STR, Max
 Permissible). Multi Concept cards show the peer pool, the sell-through vs. the peer average and the **percentile band**
 (top 20 % → Allow, 20–30 % → Exception, below 30 % → Block). The card shows **Step 3 — Rank in peer group** (the
-percentile, the number of styles and the peer group Brand + MC + MRP + Flag; for a new colour the worst / best other
-colour shown) on a bar coloured Block (below the top 30 %) · Exception (20–30 %) · Allow (top 20 %), and **Step 4 — EMF
+percentile, the number of styles and the peer group Brand + MC + MRP + Flag; for a new colour the average of the other colours) on a bar coloured Block (below the top 30 %) · Exception (20–30 %) · Allow (top 20 %), and **Step 4 — EMF
 minimum** (the EMF tag, what it was checked on, the sell-thru per day and the result).
 
 **Multi Concept rule** — for articles not in the Universe Master (Step 1: 19 Nov, Step 2: 20 Nov, Step 3: 23 Nov 2026):
@@ -216,9 +215,13 @@ minimum** (the EMF tag, what it was checked on, the sell-thru per day and the re
     reaches Level 8 only when the minimum is met).
   - **Below the top 30 %** → **Block**.
 - There is no Watch List for Multi Concept.
-- **New colour of an existing option (BOBs):** the other colours of the option with 4+ weeks on floor are placed the
-  same way and the **worst** one decides: any below 30 % → Block; any in 20–30 % → Exception (if the oldest colour meets the minimum); all in the top 20 % → Allow
-  when the **oldest** colour meets the minimum. No other colours, or none with 4 weeks on floor → Allow.
+- **New colour of an existing option (BOBs)** — revised rule, 30 Nov 2026: take the other colours of the option with 4+
+  weeks on floor, work out the **simple average** of their per-day sell-through (first 3 weeks) and place that average
+  among the same similar options:
+  - average in the **top 20 %** and at least the minimum of its type → **Allow**;
+  - average in **20–30 %** and at least the minimum → **Exception — B&M Head** (your reason, Level 8, as above);
+  - average **below the top 30 %**, or **below the minimum** → **Block**; MC-MRP not in the mapping → **Hold**.
+  No other colours, or none with 4 weeks on floor → Allow.
 - Unchanged: less than 4 weeks on floor → Allow; new articles → Allow; below 1 %/day after 4+ weeks → Block (any band).
 
 **The minimum (Step 2)** — a top-20 % option is allowed only if it also sells at least the minimum per day (first 3
@@ -233,8 +236,8 @@ weeks) of its type in the **Entry / Mid / Fashion Mapping** (section 5.1):
 - Top 20 % but below the minimum → **Block**.
 - The option's Brand × MC × Flag × MRP is not in the mapping → **Hold — "Planner has not maintained this MC-MRP in the
   master."** Ask the planner to add it to the mapping and upload it again.
-- New colour of an existing option: the minimum is checked on the **oldest** other colour (most weeks on floor).
-- The card shows **Step 4 — Minimum Sell-Thru** with the type, the minimum and the value checked.
+- New colour of an existing option: the minimum is checked on the **average** of the other colours (from 30 Nov 2026).
+- The card shows **Step 4 — EMF minimum** with the type, the minimum, what was checked and the result.
 
 ### 3.5 View Recommendation
 

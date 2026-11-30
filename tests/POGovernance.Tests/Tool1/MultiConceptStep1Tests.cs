@@ -170,22 +170,36 @@ namespace POGovernance.Tests.Tool1
             Assert.Equal(2, a.QualSibs.Count);
             Assert.All(a.SibRanked, s => Assert.Equal("Top 20%", s.Q));
             Assert.Equal(Decisions.Allow, a.Decision);
-            Assert.StartsWith("BOBs: All 2 other colour(s) with WOF ≥ 4w rank in the top 20% (best: ", a.DecisionReason);
-            Assert.EndsWith("). Oldest colour RED (8w) sells 9.00%/day — meets the Mid minimum of 1.50%/day. New colour permitted.", a.DecisionReason);
-            Assert.Equal("oldest other colour RED (8w)", a.EmfOn);
+            // BOBs revised rule (30 Nov 2026): the simple average of the other colours is ranked and checked
+            Assert.Equal("BOBs: average of 2 other colour(s) with WOF ≥ 4w (BLU (6w), RED (8w)) = 8.75%/day — ranks in the top 20% " +
+                         "(90 percentile of 10 styles, Brand + MC + MRP + Flag, CY BSR (AW26)). The average meets the Mid minimum of 1.50%/day. " +
+                         "New colour permitted.", a.DecisionReason);
+            Assert.Equal("average of 2 other colour(s): BLU (6w), RED (8w)", a.EmfOn);
+            Assert.Equal("Average of 2 other colour(s) (BLU (6w), RED (8w)): 8.75%/day at 90 percentile (Top 20%)", a.RankNote);
+            Assert.Equal((0.0875, 90.0, "Top 20%"), (Math.Round(a.Pdstr!.Value, 6), a.Percentile, a.Quartile));
             Assert.Equal(SapOutcomePath.BobsSiblingsOk, Sap(a));
+        }
+
+        [Fact]
+        public void BOBs_one_colour_below_the_top_30_percent_is_allowed_when_the_average_is_in_the_top_20_percent()
+        {
+            // RED alone ranks 70th (below the top 30%); the average of RED and BLU (9.25%/day) ranks 90th → Allow
+            var d = new Builder().Peers().Add("T1", "BLU", 0.12, wof: 6).Add("T1", "RED", 0.065, wof: 8).Data();
+            var a = Run(d, "T1", "NEW");
+            Assert.Equal("Below 30%", a.SibRanked.Single(s => s.Pdstr == 0.065).Q);
+            Assert.Equal(("Top 20%", Decisions.Allow), (a.Quartile, a.Decision));
         }
 
         [Fact]
         public void BOBs_is_blocked_when_another_colour_is_below_the_top_30_percent()
         {
-            var d = new Builder().Peers().Add("T1", "BLU", 0.09, wof: 6).Add("T1", "RED", 0.055, wof: 8).Data();
+            var d = new Builder().Peers().Add("T1", "BLU", 0.09, wof: 6).Add("T1", "RED", 0.02, wof: 8).Data();
             var a = Run(d, "T1", "NEW");
             Assert.Equal(Decisions.Block, a.Decision);
-            Assert.StartsWith("BOBs: other colour RED (8w) ranks below the top 30% (", a.DecisionReason);
-            Assert.EndsWith("). Every other colour must be in the top 20% (Allow band) — new colour blocked.", a.DecisionReason);
-            Assert.StartsWith("Worst other colour: RED (8w) at ", a.RankNote);
-            Assert.Equal("Below 30%", a.Quartile);             // the worst-ranked colour drives the decision
+            Assert.Equal("BOBs: average of 2 other colour(s) with WOF ≥ 4w (BLU (6w), RED (8w)) = 5.50%/day — ranks below the top 30% " +
+                         "(60 percentile of 10 styles, Brand + MC + MRP + Flag, CY BSR (AW26)). New colour blocked.", a.DecisionReason);
+            Assert.Equal("Below 30%", a.Quartile);             // the band of the average
+            Assert.Null(a.EmfCheck);                           // below the top 30%: no minimum check needed
             Assert.Equal(SapOutcomePath.BlockBobsSibling, Sap(a));
         }
 

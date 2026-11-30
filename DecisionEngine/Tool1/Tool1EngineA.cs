@@ -19,7 +19,7 @@ namespace DecisionEngine.Tool1
     /// <item><b>Step 2</b> (Nov 2026): a Q1 is allowed only when its per-day sell-thru is at least the minimum of the option's
     /// Entry / Mid / Fashion type (<see cref="EmfMapping"/>: Entry 2.0 %, Mid 1.5 %, Fashion 1.5 %/day); below → Block. The
     /// option's Brand × MC × Flag × MRP not in the uploaded mapping → Hold "Planner has not maintained this MC-MRP in the
-    /// master." BOBs: the minimum is checked on the oldest other colour (most weeks on floor). Only a ranking that would
+    /// master." BOBs (revised 30 Nov 2026): the average of the other colours is ranked and checked. Only a ranking that would
     /// otherwise Allow is checked — Q2–Q4 stay Block, the WOF / no-peer-pool / new-article allows are unchanged.</item>
     /// </list>
     /// The JavaScript reference of the same rule, used by the parity harnesses, is <c>tests/parity/rules/multi-concept.js</c>.
@@ -158,74 +158,68 @@ namespace DecisionEngine.Tool1
                         r0.QualSibs = qualSibs;
                         return r0;
                     }
-                    // Step 3: each other colour (WOF ≥ gate) gets its band; the worst band decides. Step 3 change (27 Nov 2026):
-                    // the 20–30% band, like the top 20%, must meet the Entry / Mid / Fashion minimum (on the oldest other colour)
-                    // before it goes to the B&M Head (Level 8).
+                    // BOBs revised rule (30 Nov 2026, agreed with Karthik): the simple average of the other colours' first-3-weeks
+                    // per-day sell-thru (WOF ≥ gate) is ranked against the same peer group (Brand + MC + MRP + Flag) and checked
+                    // against the Entry / Mid / Fashion minimum: top 20% + minimum → Allow; 20–30% + minimum → Exception (B&M Head,
+                    // Level 8); below the top 30% or below the minimum → Block. MC-MRP not in the mapping → Hold (as Step 2).
                     string ColOf(SheetRow r) => r.Col("Color", "Colour", "COLOR", "COLOUR", "colour", "color").Trim();
                     string Named(SheetRow r) => ColOf(r) + " (" + Js.NumberToString(BsrPeerRank.GetWof(r)) + "w)";
+                    // each colour's own band: only for the sibling list on the card
                     var sibRanked = qualSibs.Select(r => new Tool1SiblingRankDto
                     {
                         Row = r, Q = BsrPeerRank.Band(BsrPeerRank.GetPdstr(r), rankPool), Pdstr = BsrPeerRank.GetPdstr(r)
                     }).ToList();
-                    var worst = sibRanked.Min(x => BsrPeerRank.BandOrder(x.Q));
-                    // the colour the bar shows: worst band → the worst-ranked colour, all top 20% → the best-ranked one
-                    var rep = worst < 2
-                        ? sibRanked.Aggregate(sibRanked[0], (w, x) => BsrPeerRank.BandOrder(x.Q) < BsrPeerRank.BandOrder(w.Q) || (x.Q == w.Q && x.Pdstr < w.Pdstr) ? x : w)
-                        : sibRanked.Aggregate(sibRanked[0], (b, x) => x.Pdstr > b.Pdstr ? x : b);
-                    var repPct = BsrPeerRank.PctRank1(rep.Pdstr, rankPool);
-                    string PeerOf(double pct) => Js.NumberToString(pct) + " percentile of " + rankPool.Count + " styles, Brand + MC + MRP + Flag, " + bsrLabel;
-                    string Group(List<Tool1SiblingRankDto> l) => l.Count == 1 ? "other colour " + Named(l[0].Row) + " ranks" : "other colours " + string.Join(", ", l.Select(x => Named(x.Row))) + " rank";
+                    var avg = qualSibs.Aggregate(0.0, (sum, r) => sum + BsrPeerRank.GetPdstr(r)) / qualSibs.Count;
+                    var avgBand = BsrPeerRank.Band(avg, rankPool);
+                    var pct = BsrPeerRank.PctRank1(avg, rankPool);
                     var oldest = best;
-                    var emfOn = "oldest other colour " + Named(oldest);
-                    var rankNote = (worst < 2 ? "Worst other colour: " : "Best other colour: ") + Named(rep.Row) + " at " + Js.NumberToString(repPct) +
-                                   " percentile (" + rep.Q + "). Shown: " + (worst < 2 ? "worst" : "best") + " colour";
+                    var n = qualSibs.Count;
+                    var names = string.Join(", ", qualSibs.Select(Named));
+                    var avgTxt = Js.ToFixed(avg * 100, 2) + "%/day";
+                    var avgRanks = avgBand == BsrPeerRank.BandTop ? "ranks in the top 20%" : avgBand == BsrPeerRank.BandException ? "ranks 20–30%" : "ranks below the top 30%";
+                    var avgHead = "BOBs: average of " + n + " other colour(s) with WOF ≥ " + Js.NumberToString(wofGate) + "w (" + names + ") = " + avgTxt +
+                               " — " + avgRanks + " (" + Js.NumberToString(pct) + " percentile of " + rankPool.Count + " styles, Brand + MC + MRP + Flag, " + bsrLabel + "). ";
+                    var emfOn = "average of " + n + " other colour(s): " + names;
+                    var rankNote = "Average of " + n + " other colour(s) (" + names + "): " + avgTxt + " at " + Js.NumberToString(pct) + " percentile (" + avgBand + ")";
                     string decision, reason;
                     string? emfTag = null, emfCheck = null;
                     double? emfMin = null, emfPd = null;
-                    if (worst == 0)
+                    if (avgBand == BsrPeerRank.BandBelow)
                     {
-                        var below = sibRanked.Where(x => x.Q == BsrPeerRank.BandBelow).ToList();
                         decision = Decisions.Block;
-                        reason = "BOBs: " + Group(below) + " below the top 30% (" + (below.Count > 1 ? "worst: " : "") + PeerOf(repPct) +
-                                 "). Every other colour must be in the top 20% (Allow band) — new colour blocked.";
+                        reason = avgHead + "New colour blocked.";
                     }
                     else
                     {
-                        var mid = sibRanked.Where(x => x.Q == BsrPeerRank.BandException).ToList();
-                        var bandTxt = worst == 1
-                            ? "BOBs: " + Group(mid) + " 20–30% (" + (mid.Count > 1 ? "worst: " : "") + PeerOf(repPct) + "). "
-                            : "BOBs: All " + qualSibs.Count + " other colour(s) with WOF ≥ " + Js.NumberToString(wofGate) + "w rank in the top 20% (best: " + PeerOf(repPct) + "). ";
-                        var ab = AbsBlock(Decisions.Allow, BsrPeerRank.GetPdstr(best), BsrPeerRank.GetWof(best), "best sibling colourway (" + gm + ")");
+                        var ab = AbsBlock(Decisions.Allow, avg, BsrPeerRank.GetWof(oldest), "average of the other colourways (" + gm + ")");
                         if (ab.Overridden) { decision = ab.Decision!; reason = ab.Reason!; }
                         else
                         {
-                            // Step 2 (and Step 3 for the 20–30% band): the minimum of the option's type, on the oldest other colour
-                            emfPd = BsrPeerRank.GetPdstr(oldest);
+                            emfPd = avg;
                             emfTag = EmfMapping.Lookup(data, brand, mcCd, flag, mrp);
-                            var sells = "Oldest colour " + Named(oldest) + " sells " + Js.ToFixed(emfPd.Value * 100, 2) + "%/day";
                             if (emfTag == null)
                             {
                                 emfCheck = EmfMapping.CheckNotMapped;
                                 decision = Decisions.Hold;
                                 reason = EmfMapping.NotMaintainedMessage + " (" + EmfMapping.Describe(brand, mcCd, flag, mrp) +
-                                         " is not in the Entry / Mid / Fashion mapping. " + bandTxt.TrimEnd() + ")";
+                                         " is not in the Entry / Mid / Fashion mapping. " + avgHead.TrimEnd() + ")";
                             }
                             else
                             {
                                 emfMin = EmfMapping.MinPdstr(emfTag);
                                 var minTxt = "the " + emfTag + " minimum of " + Js.ToFixed(emfMin!.Value * 100, 2) + "%/day";
-                                if (!EmfMapping.MeetsMinimum(emfPd.Value, emfMin.Value))
+                                if (!EmfMapping.MeetsMinimum(avg, emfMin.Value))
                                 {
                                     emfCheck = EmfMapping.CheckBelow;
                                     decision = Decisions.Block;
-                                    reason = bandTxt + sells + " — below " + minTxt + ". New colour blocked.";
+                                    reason = avgHead + "The average is below " + minTxt + ". New colour blocked.";
                                 }
                                 else
                                 {
                                     emfCheck = EmfMapping.CheckOk;
-                                    decision = worst == 1 ? Decisions.Exception : Decisions.Allow;
-                                    reason = bandTxt + sells + " — meets " + minTxt + ". " + (worst == 1
-                                        ? "Not all colours are in the top 20%: raise an Exception at Level 8 to the B&M Head with your reason. Counts as Block until approved."
+                                    decision = avgBand == BsrPeerRank.BandException ? Decisions.Exception : Decisions.Allow;
+                                    reason = avgHead + "The average meets " + minTxt + ". " + (avgBand == BsrPeerRank.BandException
+                                        ? "Not in the top 20%: raise an Exception at Level 8 to the B&M Head with your reason. Counts as Block until approved."
                                         : "New colour permitted.");
                                 }
                             }
@@ -235,8 +229,8 @@ namespace DecisionEngine.Tool1
                     {
                         Decision = decision, DecisionReason = reason, OptionType = optionType, BsrLabel = bsrLabel, PeerPool = peerPool,
                         CleanPool = cleanPool, TotalBSR = totalBSR, PeerAvg = peerAvg, Siblings = allSibs, QualSibs = qualSibs, SibRanked = sibRanked,
-                        Wof = BsrPeerRank.GetWof(rep.Row), Pdstr = rep.Pdstr, Quartile = rep.Q, Percentile = repPct,
-                        RepSibling = rep.Row, EmfTag = emfTag, EmfMin = emfMin, EmfCheck = emfCheck, EmfPdstr = emfPd,
+                        Wof = BsrPeerRank.GetWof(oldest), Pdstr = avg, Quartile = avgBand, Percentile = pct,
+                        RepSibling = oldest, EmfTag = emfTag, EmfMin = emfMin, EmfCheck = emfCheck, EmfPdstr = emfPd,
                         EmfOn = emfCheck != null ? emfOn : null, RankNote = rankNote
                     };
                 }

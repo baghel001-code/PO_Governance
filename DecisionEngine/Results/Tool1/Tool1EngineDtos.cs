@@ -158,11 +158,11 @@ namespace DecisionEngine.Results.Tool1
         [JsonPropertyName("emfMin"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? EmfMin { get; set; }
         /// <summary>Step 2: "ok", "below" or "notMapped" (EmfMapping.Check*); null when the minimum was not checked.</summary>
         [JsonPropertyName("emfCheck"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? EmfCheck { get; set; }
-        /// <summary>Step 2: the per-day sell-thru the minimum was checked on (BOBs: the oldest other colour).</summary>
+        /// <summary>Step 2: the per-day sell-thru the minimum was checked on (BOBs: the average of the other colours, 30 Nov 2026).</summary>
         [JsonPropertyName("emfPdstr"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? EmfPdstr { get; set; }
-        /// <summary>Step 2/3: what the minimum was checked on — "this option" or "oldest other colour EML (9w)".</summary>
+        /// <summary>Step 2/3: what the minimum was checked on — "this option" or "average of 2 other colour(s): RED (8w), BLU (6w)".</summary>
         [JsonPropertyName("emfOn"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? EmfOn { get; set; }
-        /// <summary>BOBs: which other colour the percentile bar shows — "Worst other colour: KHA (8w) at 76.5 percentile (20–30%). Shown: worst colour".</summary>
+        /// <summary>BOBs: what the percentile bar shows — "Average of 2 other colour(s) (RED (8w), BLU (6w)): 7.75%/day at 72.7 percentile (20–30%)".</summary>
         [JsonPropertyName("rankNote"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? RankNote { get; set; }
     }
 }

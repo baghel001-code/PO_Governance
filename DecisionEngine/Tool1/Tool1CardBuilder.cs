@@ -303,7 +303,7 @@ namespace DecisionEngine.Tool1
             if (r.Pdstr != null)
                 dto.Step2 = new List<Tool1KvDto>
                 {
-                    new() { Key = "This Article PDSTR", Value = pdstrPct, Colour = dc },
+                    new() { Key = r.OptionType == "BOBs" ? "Other Colours Avg PDSTR" : "This Article PDSTR", Value = pdstrPct, Colour = dc },   // BOBs: the average (30 Nov 2026)
                     new() { Key = "Peer Avg PDSTR", Value = peerAvgPct, Colour = "#1A4FAF" },
                     new() { Key = "Gap from Avg", Value = gapPct, Colour = aboveMean ? Green : dc },
                     new() { Key = "vs Mean", Value = aboveMean ? "At / Above" : "Below", Colour = aboveMean ? Green : Red }

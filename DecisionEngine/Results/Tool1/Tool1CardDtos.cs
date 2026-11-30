@@ -333,7 +333,7 @@ namespace DecisionEngine.Results.Tool1
         public List<Tool1KvDto> Lines { get; set; } = new();
         /// <summary>"Step 4 — Minimum Sell-Thru (Mid ≥ 1.5%/day)" or "Step 4 — Minimum Sell-Thru (not in the master)".</summary>
         public string Heading { get; set; } = "";
-        /// <summary>"4.6%/day ≥ 1.5%/day → Allow" / "the oldest colour RED: 1.4%/day < 1.5%/day → Block" / the planner message.</summary>
+        /// <summary>"4.6%/day ≥ 1.5%/day → Allow" / "✗ BELOW THE MINIMUM" / the planner message.</summary>
         public string Text { get; set; } = "";
         /// <summary>"ok", "below" or "notMapped".</summary>
         public string Check { get; set; } = "";
@@ -344,7 +344,7 @@ namespace DecisionEngine.Results.Tool1
     {
         /// <summary>"Step 3 — Rank in peer group (76.5 percentile — 17 styles, Brand + MC + MRP + Flag)".</summary>
         public string Heading { get; set; } = "";
-        /// <summary>"Worst other colour: KHA (8w) at 76.5 percentile (20–30%). Shown: worst colour" (BOBs) or "Rank within peer group of 12 styles".</summary>
+        /// <summary>"Average of 2 other colour(s) (RED (8w), BLU (6w)): 7.75%/day at 72.7 percentile (20–30%)" (BOBs) or "Rank within peer group of 12 styles".</summary>
         public string PoolText { get; set; } = "";
         /// <summary>"76.5 percentile — 20–30%".</summary>
         public string RankText { get; set; } = "";

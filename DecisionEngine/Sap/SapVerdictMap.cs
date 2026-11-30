@@ -18,10 +18,10 @@ namespace DecisionEngine.Sap
         PeerException,
         BlockBelowQ1,
         BlockAbsolute,
-        // Multi Concept rule Step 2 — the Entry / Mid / Fashion minimum of a Q1 (BOBs: of the oldest other colour)
+        // Multi Concept rule Step 2 — the Entry / Mid / Fashion minimum of a Q1 (BOBs: of the average of the other colours)
         BlockBelowEmfMinimum,
         EmfNotMaintained,
-        // Multi Concept — BOBs: every other colour must rank Q1
+        // Multi Concept — BOBs: the average of the other colours (WOF ≥ 4w) is ranked (revised rule, 30 Nov 2026)
         BobsSiblingsOk,
         BlockBobsSibling,
         LowHistory,
@@ -72,8 +72,8 @@ namespace DecisionEngine.Sap
             new SapVerdictRule(SapOutcomePath.BlockAbsolute, Decisions.Block, SapVerdicts.Block, BlockReasonCode, "BLOCK-ABS", "Block: sell-thru below 1 %/day after 4+ weeks on floor", IsBlock: true),
             new SapVerdictRule(SapOutcomePath.BlockBelowEmfMinimum, Decisions.Block, SapVerdicts.Block, BlockReasonCode, "BLOCK-EMF-MIN", "Block: in the top 30 % but below the minimum sell-thru of its Entry / Mid / Fashion type", IsBlock: true),
             new SapVerdictRule(SapOutcomePath.EmfNotMaintained, Decisions.Hold, SapVerdicts.Hold, "EMF_NOT_MAINTAINED", "EMF-00", "Planner has not maintained this MC-MRP in the master (Entry / Mid / Fashion mapping)"),
-            new SapVerdictRule(SapOutcomePath.BobsSiblingsOk, Decisions.Allow, SapVerdicts.Allow, "BOBS_SIBLINGS_OK", "BOBS-01", "New colour: all other colours of the option are in the top 20 % and the oldest meets the Entry / Mid / Fashion minimum"),
-            new SapVerdictRule(SapOutcomePath.BlockBobsSibling, Decisions.Block, SapVerdicts.Block, BlockReasonCode, "BLOCK-BOBS", "Block: new colour, another colour of the option is below the top 30 %", IsBlock: true),
+            new SapVerdictRule(SapOutcomePath.BobsSiblingsOk, Decisions.Allow, SapVerdicts.Allow, "BOBS_SIBLINGS_OK", "BOBS-01", "New colour: the average of the other colours of the option is in the top 20 % and meets the Entry / Mid / Fashion minimum"),
+            new SapVerdictRule(SapOutcomePath.BlockBobsSibling, Decisions.Block, SapVerdicts.Block, BlockReasonCode, "BLOCK-BOBS", "Block: new colour, the average of the other colours of the option is below the top 30 %", IsBlock: true),
             new SapVerdictRule(SapOutcomePath.LowHistory, Decisions.Allow, SapVerdicts.Allow, "LOW_HISTORY", "WOF-00", "Too little selling history (weeks on floor below the gate), allowed"),
             new SapVerdictRule(SapOutcomePath.NoPeerPool, Decisions.Allow, SapVerdicts.Allow, "NO_PEER_POOL", "PEER-00", "No BSR peer group available, allowed"),
             new SapVerdictRule(SapOutcomePath.NewArticle, Decisions.AutoAllow, SapVerdicts.Allow, "NEW_ARTICLE", "NEW-00", "New article: not in Universe Master or BSR"),
@@ -130,7 +130,9 @@ namespace DecisionEngine.Sap
                 }
                 if (d == Decisions.Allow || d == Decisions.AutoAllow)
                 {
-                    if (reason.StartsWith("BOBs: All", StringComparison.Ordinal)) return SapOutcomePath.BobsSiblingsOk;
+                    // BOBs revised rule (30 Nov 2026): the average of the other colours in the top 20% and meeting the minimum
+                    if ((a?.OptionType == "BOBs" && a.EmfCheck == Common.EmfMapping.CheckOk) || reason.StartsWith("BOBs: All", StringComparison.Ordinal))
+                        return SapOutcomePath.BobsSiblingsOk;
                     if (reason.Contains("Insufficient", StringComparison.Ordinal) || reason.StartsWith("BOBs: No sibling", StringComparison.Ordinal))
                         return SapOutcomePath.LowHistory;
                     if (reason.Contains("peer pool", StringComparison.OrdinalIgnoreCase)) return SapOutcomePath.NoPeerPool;

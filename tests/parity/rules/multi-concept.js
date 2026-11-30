@@ -20,6 +20,10 @@
 // of the option's Entry / Mid / Fashion type (S.files.emf, Brand x MC x Flag x MRP; Entry 2.0%, Mid 1.5%, Fashion 1.5%/day);
 // below -> Block; not in the mapping -> Hold "Planner has not maintained this MC-MRP in the master." BOBs: checked on the
 // oldest other colour (most weeks on floor). The flag NON-BOGO is the mapping's "Normal". Tool 2: the Hold -> Cannot Validate.
+//
+// BOBs revised rule (30 Nov 2026): the simple average of the other colours' (WOF >= gate) per-day sell-thru is ranked against
+// the same peer group and checked against the minimum: top 20% + minimum -> Allow; 20-30% + minimum -> Exception (B&M Head);
+// below the top 30% or below the minimum -> Block; not in the mapping -> Hold.
 'use strict';
 
 /* eslint-disable no-undef */
@@ -119,46 +123,36 @@ function runEngineA(gm, colour, optionType, info) {
         if(_ab0.overridden) return {decision:_ab0.decision,decisionReason:_ab0.decisionReason,...base,siblings:allSibs,qualSibs,sibRanked:[],wof:bw,pdstr:bp,quartile_:null,percentile:null};
         return {decision:'Allow',decisionReason:`BOBs: ${qualSibs.length} sibling colourway(s) with WOF ≥ ${wofGate}w found, but no peer pool to rank them against. Auto Allow.`,...base,siblings:allSibs,qualSibs,sibRanked:[],wof:bw,pdstr:null,quartile_:null,percentile:null};
       }
-      // Step 3: each other colour gets its band; the worst band decides. The 20–30% band, like the top 20%, must meet the
-      // Entry / Mid / Fashion minimum (on the oldest other colour) before it goes to the B&M Head (change of 27 Nov 2026).
+      // BOBs revised rule (30 Nov 2026): the simple average of the other colours' per-day sell-thru, ranked against the same
+      // peer group and checked against the Entry / Mid / Fashion minimum. Below the top 30% or the minimum -> Block.
       const named=r=>colourOf(r)+' ('+getWOF(r)+'w)';
       const sibRanked=qualSibs.map(r=>({row:r,q:bandOf(getPDSTR(r),rankPool),pdstr:getPDSTR(r)}));
-      const worst=Math.min(...sibRanked.map(x=>bandOrd(x.q)));
-      const repSib=worst<2
-        ? sibRanked.reduce((w,x)=>(bandOrd(x.q)<bandOrd(w.q)||(x.q===w.q&&x.pdstr<w.pdstr))?x:w, sibRanked[0])
-        : sibRanked.reduce((b,x)=>x.pdstr>b.pdstr?x:b, sibRanked[0]);
-      const repPct=pct1(repSib.pdstr,rankPool);
-      const peerOf=p=>`${p} percentile of ${rankPool.length} styles, Brand + MC + MRP + Flag, ${bsrLabel}`;
-      const group=l=>l.length===1?'other colour '+named(l[0].row)+' ranks':'other colours '+l.map(x=>named(x.row)).join(', ')+' rank';
-      const oldest=best;
-      const emfOn='oldest other colour '+named(oldest);
-      const rankNote=(worst<2?'Worst other colour: ':'Best other colour: ')+named(repSib.row)+' at '+repPct+' percentile ('+repSib.q+'). Shown: '+(worst<2?'worst':'best')+' colour';
+      const avg=qualSibs.reduce((sum,r)=>sum+getPDSTR(r),0)/qualSibs.length;
+      const band=bandOf(avg,rankPool), pct=pct1(avg,rankPool);
+      const oldest=best, n=qualSibs.length, names=qualSibs.map(named).join(', ');
+      const avgTxt=(avg*100).toFixed(2)+'%/day';
+      const ranks=band==='Top 20%'?'ranks in the top 20%':band==='20–30%'?'ranks 20–30%':'ranks below the top 30%';
+      const head=`BOBs: average of ${n} other colour(s) with WOF ≥ ${wofGate}w (${names}) = ${avgTxt} — ${ranks} (${pct} percentile of ${rankPool.length} styles, Brand + MC + MRP + Flag, ${bsrLabel}). `;
+      const emfOn=`average of ${n} other colour(s): ${names}`;
+      const rankNote=`Average of ${n} other colour(s) (${names}): ${avgTxt} at ${pct} percentile (${band})`;
       let decision, decisionReason, emf={};
-      if(worst===0){
-        const below=sibRanked.filter(x=>x.q==='Below 30%');
-        decision='Block';
-        decisionReason='BOBs: '+group(below)+' below the top 30% ('+(below.length>1?'worst: ':'')+peerOf(repPct)+'). Every other colour must be in the top 20% (Allow band) — new colour blocked.';
-      } else {
-        const mid=sibRanked.filter(x=>x.q==='20–30%');
-        const bandTxt=worst===1
-          ? 'BOBs: '+group(mid)+' 20–30% ('+(mid.length>1?'worst: ':'')+peerOf(repPct)+'). '
-          : `BOBs: All ${qualSibs.length} other colour(s) with WOF ≥ ${wofGate}w rank in the top 20% (best: ${peerOf(repPct)}). `;
-        const ab=absBlock('Allow',getPDSTR(best),getWOF(best),'best sibling colourway ('+gm+')');
+      if(band==='Below 30%'){ decision='Block'; decisionReason=head+'New colour blocked.'; }
+      else {
+        const ab=absBlock('Allow',avg,getWOF(oldest),'average of the other colourways ('+gm+')');
         if(ab.overridden){decision=ab.decision;decisionReason=ab.decisionReason;}
         else {
-          const opd=getPDSTR(oldest), tag=emfLookup();
-          const sells='Oldest colour '+named(oldest)+' sells '+(opd*100).toFixed(2)+'%/day';
+          const tag=emfLookup();
           if(!tag){
-            emf={emfCheck:'notMapped',emfPdstr:opd}; decision="Hold — Don't Raise";
-            decisionReason=NOT_MAINTAINED+' ('+describe()+' is not in the Entry / Mid / Fashion mapping. '+bandTxt.trimEnd()+')';
+            emf={emfCheck:'notMapped',emfPdstr:avg}; decision="Hold — Don't Raise";
+            decisionReason=NOT_MAINTAINED+' ('+describe()+' is not in the Entry / Mid / Fashion mapping. '+head.trimEnd()+')';
           } else {
             const min=EMF_MIN[tag], minTxt=`the ${tag} minimum of ${(min*100).toFixed(2)}%/day`;
-            if(!meets(opd,min)){ emf={emfTag:tag,emfMin:min,emfCheck:'below',emfPdstr:opd}; decision='Block'; decisionReason=bandTxt+sells+' — below '+minTxt+'. New colour blocked.'; }
+            if(!meets(avg,min)){ emf={emfTag:tag,emfMin:min,emfCheck:'below',emfPdstr:avg}; decision='Block'; decisionReason=head+'The average is below '+minTxt+'. New colour blocked.'; }
             else {
-              emf={emfTag:tag,emfMin:min,emfCheck:'ok',emfPdstr:opd};
-              decision=worst===1?'Exception — B&M Head':'Allow';
-              decisionReason=bandTxt+sells+' — meets '+minTxt+'. '+(worst===1
-                ? 'Not all colours are in the top 20%: raise an Exception at Level 8 to the B&M Head with your reason. Counts as Block until approved.'
+              emf={emfTag:tag,emfMin:min,emfCheck:'ok',emfPdstr:avg};
+              decision=band==='20–30%'?'Exception — B&M Head':'Allow';
+              decisionReason=head+'The average meets '+minTxt+'. '+(band==='20–30%'
+                ? 'Not in the top 20%: raise an Exception at Level 8 to the B&M Head with your reason. Counts as Block until approved.'
                 : 'New colour permitted.');
             }
           }
@@ -166,7 +160,7 @@ function runEngineA(gm, colour, optionType, info) {
       }
       if(emf.emfCheck) emf.emfOn=emfOn;
       emf.rankNote=rankNote;
-      return {decision,decisionReason,...base,siblings:allSibs,qualSibs,sibRanked,wof:getWOF(repSib.row),pdstr:repSib.pdstr,quartile_:repSib.q,percentile:repPct,repSibling:repSib.row,...emf};
+      return {decision,decisionReason,...base,siblings:allSibs,qualSibs,sibRanked,wof:getWOF(oldest),pdstr:avg,quartile_:band,percentile:pct,repSibling:oldest,...emf};
     }
     if(allSibs.length>0){
       const bestSib=allSibs.reduce((b,r)=>getWOF(r)>getWOF(b)?r:b,allSibs[0]);
@@ -229,6 +223,13 @@ function runEngineA(gm, colour, optionType, info) {
 /* eslint-enable no-undef */
 
 const REPLACEMENTS = [
+  // BOBs revised rule (30 Nov 2026): Step 2 shows the average of the other colours
+  { fn: 'renderResult',
+    find: "{k:'This Article PDSTR', v:pdstrPct,",
+    replace: "{k:r.optionType==='BOBs'?'Other Colours Avg PDSTR':'This Article PDSTR', v:pdstrPct," },
+  { fn: 'buildDetailedReason',
+    find: "[[  'This Article PDSTR',pdstrPct2,dc2],",
+    replace: "[[  r.optionType==='BOBs'?'Other Colours Avg PDSTR':'This Article PDSTR',pdstrPct2,dc2]," },
   // Tool 1 result card (renderResult)
   { fn: 'renderResult',
     find: "const pLabel=r.percentile<=25?'Q4 — Slow Seller':r.percentile<=50?'Q3 — Watch':r.percentile<=75?'Q2 — Healthy':'Q1 — Top Seller';",

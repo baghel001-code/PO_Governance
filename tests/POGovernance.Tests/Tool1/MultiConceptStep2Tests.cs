@@ -131,18 +131,19 @@ namespace POGovernance.Tests.Tool1
         // ── BOBs: the minimum on the oldest other colour ───────────────────
 
         [Fact]
-        public void BOBs_checks_the_oldest_colour_most_weeks_on_floor()
+        public void BOBs_checks_the_minimum_on_the_average_of_the_other_colours()
         {
-            // both other colours rank Q1; RED is the oldest (10 weeks) and sells below the Mid minimum
-            var blocked = Run(LowPeers().Add("T1", "RED", 0.014, wof: 10).Add("T1", "BLU", 0.09, wof: 6).Data(), "T1", "NEW");
-            Assert.Equal(Decisions.Block, blocked.Decision);
-            Assert.StartsWith("BOBs: All 2 other colour(s) with WOF ≥ 4w rank in the top 20% (best: ", blocked.DecisionReason);
-            Assert.EndsWith("). Oldest colour RED (10w) sells 1.40%/day — below the Mid minimum of 1.50%/day. New colour blocked.", blocked.DecisionReason);
-            Assert.Equal(0.014, blocked.EmfPdstr);
+            // BOBs revised rule (30 Nov 2026): RED 1.2% and BLU 1.6% average 1.4%/day — below the Mid minimum
+            var blocked = Run(LowPeers().Add("T1", "RED", 0.012, wof: 10).Add("T1", "BLU", 0.016, wof: 6).Data(), "T1", "NEW");
+            Assert.Equal(("Top 20%", Decisions.Block), (blocked.Quartile, blocked.Decision));
+            Assert.EndsWith("= 1.40%/day — ranks in the top 20% (90 percentile of 10 styles, Brand + MC + MRP + Flag, CY BSR (AW26)). " +
+                            "The average is below the Mid minimum of 1.50%/day. New colour blocked.", blocked.DecisionReason);
+            Assert.Equal(0.014, blocked.EmfPdstr!.Value, 10);
+            Assert.Equal(EmfMapping.CheckBelow, blocked.EmfCheck);
             Assert.Equal(SapOutcomePath.BlockBelowEmfMinimum, MultiConceptStep1Tests.Sap(blocked));
 
-            // a younger colour below the minimum does not matter
-            var allowed = Run(LowPeers().Add("T1", "RED", 0.02, wof: 10).Add("T1", "BLU", 0.012, wof: 6).Data(), "T1", "NEW");
+            // the oldest colour alone below the minimum no longer matters: RED 1.2% + BLU 2.0% average 1.6%/day
+            var allowed = Run(LowPeers().Add("T1", "RED", 0.012, wof: 10).Add("T1", "BLU", 0.02, wof: 6).Data(), "T1", "NEW");
             Assert.Equal(Decisions.Allow, allowed.Decision);
             Assert.Equal(SapOutcomePath.BobsSiblingsOk, MultiConceptStep1Tests.Sap(allowed));
         }

@@ -134,7 +134,8 @@ namespace POGovernance.Tests.Sap
             var r = Decide(null, Item(10, "2203000203", "ZZZ", 100), Item(20, "2203000201", "BLU", 100));
             Assert.Equal(new[] { "HOLD", "ALLOW" }, r.Items.Select(i => i.Verdict));
             Assert.Equal("PEER_EXCEPTION", r.Items[0].ReasonCode);
-            Assert.StartsWith("In the 20–30% band of its peer group", r.Items[0].ReasonText);
+            Assert.StartsWith("New colour: the other colours average ", r.Items[0].ReasonText);   // a BOBs item (revised rule, 30 Nov 2026)
+            Assert.Contains("in the 20–30% band of the peer group", r.Items[0].ReasonText);
             Assert.True(r.BmHeadRequired);
             Assert.Equal(("HOLD", "BMHEAD"), (r.OverallVerdict, r.RouteTo));
             // without an exception item the flag stays off (the BmHead rule hook is off)

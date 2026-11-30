@@ -1,7 +1,8 @@
 # PO Governance — Administrator Guide: Multi Concept Rule, Step 3
 
 **For:** PO Governance administrators · **Change:** multi concept rule Step 3 (percentile bands and the B&M Head
-exception) · **Date:** 23 Nov 2026, updated 27 Nov 2026 (the exception needs the minimum; new card view)
+exception) · **Date:** 23 Nov 2026, updated 27 Nov 2026 (the exception needs the minimum; new card view) and 30 Nov 2026
+(BOBs on the average of the other colours)
 
 This guide covers only what an administrator has to do for Step 3: set it up, check it works, and keep it running.
 The full rule for buyers and planners is in the User Manual (section 3.4).
@@ -24,9 +25,10 @@ first 3 weeks:
 | 20–30 %, MC-MRP not in the mapping | | **Hold** — "Planner has not maintained this MC-MRP in the master." | Cannot Validate | HOLD `EMF_NOT_MAINTAINED` |
 | **Below the top 30 %** | 70th percentile or lower | **Block** | Cancel | BLOCK `BLOCK-PEER` |
 
-- **New colour of an existing option (BOBs):** the other colours with 4+ weeks on floor are placed the same way and the
-  **worst** one decides — any below 30 % → Block; any in 20–30 % → Exception; all in the top 20 % → Allow. In both the
-  Exception and the Allow case the **oldest** other colour must meet the minimum (below → Block, not mapped → Hold).
+- **New colour of an existing option (BOBs)** — revised rule, 30 Nov 2026: the **simple average** of the per-day
+  sell-through of the other colours with 4+ weeks on floor is placed among the same peers. Average in the top 20 % and
+  meets the minimum → Allow; average in 20–30 % and meets the minimum → Exception; average below the top 30 % or below the
+  minimum → Block; MC-MRP not mapped → Hold.
 - **Unchanged:** less than 4 weeks on floor → Allow; new articles → Allow; below 1 %/day after 4+ weeks → Block (any band).
 - **The exception (from 27 Nov 2026):** only an option in the 20–30 % band that **meets its Entry / Mid / Fashion
   minimum** goes to Level 8 — the buyer may **raise an exception** (MRA Level 8) by typing a

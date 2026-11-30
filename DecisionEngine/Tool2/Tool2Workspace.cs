@@ -235,7 +235,7 @@ namespace DecisionEngine.Tool2
                 if (r.Pdstr != null)
                     s.Step2 = new List<TileDto>
                     {
-                        new("This Article PDSTR", pdstrPct2, dc2),
+                        new(r.OptionType == "BOBs" ? "Other Colours Avg PDSTR" : "This Article PDSTR", pdstrPct2, dc2),
                         new("Peer Avg PDSTR", peerAvgPct2, "#1A4FAF"),
                         new("Gap from Avg", gapPct2, above ? "#00873E" : dc2),
                         new("vs Mean", above ? "At/Above" : "Below", above ? "#00873E" : "#DC2626")

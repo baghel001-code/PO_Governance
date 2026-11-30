@@ -91,40 +91,44 @@ namespace POGovernance.Tests.Tool1
             Assert.StartsWith("Absolute Block override", a.DecisionReason);
         }
 
-        // ── BOBs: the worst band of the other colours ───────────────────────
+        // ── BOBs revised rule (30 Nov 2026): the average of the other colours ──
 
         [Fact]
-        public void BOBs_with_another_colour_in_the_20_to_30_percent_band_is_an_exception()
+        public void BOBs_whose_average_is_in_the_20_to_30_percent_band_and_meets_the_minimum_is_an_exception()
         {
-            var a = Run(Ten().Add("T1", "RED", 0.075, wof: 8).Add("T1", "BLU", 0.09, wof: 6).Data(), "T1", "NEW");
+            // pool of 11: nine peers, RED and BLU; their average 7.75%/day has 8 at or below → 72.7th
+            var a = Run(Ten().Add("T1", "RED", 0.07, wof: 8).Add("T1", "BLU", 0.085, wof: 6).Data(), "T1", "NEW");
             Assert.Equal(Decisions.Exception, a.Decision);
-            Assert.StartsWith("BOBs: other colour RED (8w) ranks 20–30% (", a.DecisionReason);
-            Assert.EndsWith("). Oldest colour RED (8w) sells 7.50%/day — meets the Mid minimum of 1.50%/day. Not all colours are in the top 20%: " +
-                            "raise an Exception at Level 8 to the B&M Head with your reason. Counts as Block until approved.", a.DecisionReason);
-            Assert.Equal("20–30%", a.Quartile);                 // the colour that drove it
-            Assert.StartsWith("Worst other colour: RED (8w) at ", a.RankNote);
-            Assert.EndsWith(" (20–30%). Shown: worst colour", a.RankNote);
-            Assert.Equal(a.RankNote, Card(a, "NEW").A!.Step3!.PoolText);
+            Assert.Equal("BOBs: average of 2 other colour(s) with WOF ≥ 4w (RED (8w), BLU (6w)) = 7.75%/day — ranks 20–30% (72.7 percentile of " +
+                         "11 styles, Brand + MC + MRP + Flag, CY BSR (AW26)). The average meets the Mid minimum of 1.50%/day. Not in the top 20%: " +
+                         "raise an Exception at Level 8 to the B&M Head with your reason. Counts as Block until approved.", a.DecisionReason);
+            Assert.Equal(("20–30%", 72.7), (a.Quartile, a.Percentile));
+            Assert.Equal("Average of 2 other colour(s) (RED (8w), BLU (6w)): 7.75%/day at 72.7 percentile (20–30%)", a.RankNote);
+            var card = Card(a, "NEW");
+            Assert.Equal(a.RankNote, card.A!.Step3!.PoolText);
+            Assert.Equal("72.7 percentile — 20–30%", card.A.Step3.RankText);
+            Assert.Equal("Other Colours Avg PDSTR", card.A.Step2![0].Key);
+            Assert.Equal("Checked on = average of 2 other colour(s): RED (8w), BLU (6w)", card.A.Minimum!.Lines[1].Key + " = " + card.A.Minimum.Lines[1].Value);
             Assert.Equal(SapOutcomePath.PeerException, MultiConceptStep1Tests.Sap(a));
         }
 
         [Fact]
-        public void BOBs_in_the_20_to_30_percent_band_whose_oldest_colour_is_below_its_minimum_is_blocked()
+        public void BOBs_whose_average_is_below_the_top_30_percent_is_blocked()
         {
-            // the other colour RED ranks 20–30% but, as the oldest colour, sells below the Mid minimum: no exception
-            var low = Run(LowBand().Add("T1", "RED", 0.012, wof: 10).Data(), "T1", "NEW");
-            Assert.Equal(Decisions.Block, low.Decision);
-            Assert.EndsWith("Oldest colour RED (10w) sells 1.20%/day — below the Mid minimum of 1.50%/day. New colour blocked.", low.DecisionReason);
-            Assert.Equal(SapOutcomePath.BlockBelowEmfMinimum, MultiConceptStep1Tests.Sap(low));
+            var a = Run(Ten().Add("T1", "RED", 0.075, wof: 8).Add("T1", "BLU", 0.09, wof: 6).Add("T1", "GRN", 0.02, wof: 9).Data(), "T1", "NEW");
+            Assert.Equal(("Below 30%", Decisions.Block), (a.Quartile, a.Decision));
+            Assert.StartsWith("BOBs: average of 3 other colour(s) with WOF ≥ 4w (RED (8w), BLU (6w), GRN (9w)) = 6.17%/day — ranks below the top 30% (", a.DecisionReason);
+            Assert.Equal(SapOutcomePath.BlockBobsSibling, MultiConceptStep1Tests.Sap(a));
         }
 
         [Fact]
-        public void BOBs_with_any_other_colour_below_the_top_30_percent_is_blocked()
+        public void BOBs_whose_average_is_in_the_20_to_30_percent_band_but_below_its_minimum_is_blocked()
         {
-            var a = Run(Ten().Add("T1", "RED", 0.075, wof: 8).Add("T1", "BLU", 0.09, wof: 6).Add("T1", "GRN", 0.02, wof: 9).Data(), "T1", "NEW");
-            Assert.Equal(Decisions.Block, a.Decision);
-            Assert.StartsWith("BOBs: other colour GRN (9w) ranks below the top 30% (", a.DecisionReason);
-            Assert.Equal(SapOutcomePath.BlockBobsSibling, MultiConceptStep1Tests.Sap(a));
+            // pool of 12: the average (RED alone, 1.2%/day) has 9 at or below → 75th, but is below the Mid minimum: no exception
+            var low = Run(LowBand().Add("T1", "RED", 0.012, wof: 10).Data(), "T1", "NEW");
+            Assert.Equal(("20–30%", Decisions.Block), (low.Quartile, low.Decision));
+            Assert.EndsWith("The average is below the Mid minimum of 1.50%/day. New colour blocked.", low.DecisionReason);
+            Assert.Equal(SapOutcomePath.BlockBelowEmfMinimum, MultiConceptStep1Tests.Sap(low));
         }
 
         private static DecisionEngine.Results.Tool1.Tool1CardDto Card(DecisionEngine.Results.Tool1.Tool1EngineAResult a, string colour = "BLU") =>

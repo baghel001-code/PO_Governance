@@ -115,11 +115,11 @@
 .t1 .t1-a-tile { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 8px; text-align: center; }
 .t1 .t1-a-v { font-size: 14px; font-weight: 700; font-family: var(--mono); line-height: 1.2; word-break: break-all; }
 .t1 .t1-a-k { font-size: 8px; color: var(--ink3); margin-top: 4px; text-transform: uppercase; letter-spacing: .04em; white-space: pre-line; }
-.t1 .rank-bar { height: 30px; border-radius: 8px; overflow: hidden; position: relative; border: 1px solid var(--brd); box-shadow: inset 0 1px 4px rgba(0,0,0,.05); background: linear-gradient(90deg, #fef2f2 0%, #fef2f2 25%, #fffbeb 25%, #fffbeb 50%, #dcfce7 50%, #dcfce7 75%, #bbf7d0 75%, #bbf7d0 100%); }
+.t1 .rank-bar { height: 30px; border-radius: 8px; overflow: hidden; position: relative; border: 1px solid var(--brd); box-shadow: inset 0 1px 4px rgba(0,0,0,.05); background: linear-gradient(90deg, #FECACA 0%, #FECACA 70%, #FDE68A 70%, #FDE68A 80%, #BBF7D0 80%, #BBF7D0 100%); }
 .t1 .rank-bar.rank-bands { display: flex; background: none; }
 .t1 .rank-seg { height: 100%; }
 .t1 .rank-seg-block { background: #FECACA; }
-.t1 .rank-seg-exc { background: #FDE68A; border-left: 1px solid rgba(0,0,0,.18); border-right: 1px solid rgba(0,0,0,.18); }
+.t1 .rank-seg-exc { background: #FDE68A; border-left: 1px solid rgba(0,0,0,.18); border-right: 1px solid rgba(0,0,0,.18); box-sizing: border-box; }
 .t1 .rank-seg-allow { background: #BBF7D0; }
 .t1 .t1-emf-box { font-size: 12px; }
 .t1 .t1-emf-k { display: inline-block; min-width: 9.5em; white-space: pre; }

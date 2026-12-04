@@ -50,9 +50,9 @@ else
         <div class="card" style="padding:10px 14px"><div class="pf-lbl">Options decided</div><button class="sn-num" style="font-size:24px;color:var(--ink)" @onclick='() => Drill("", "")'>@N(t.Options)</button><div class="pf-small pf-muted">article + colour, latest decision</div></div>
         @Tile("Allow", "Allow", t.Allow, t.Options, "#00873E")
         @Tile("Reduce", "Reduce", t.Reduce, t.Options, "#B45309")
-        @Tile("Watch List", "Watch List", t.Watch, t.Options, "#92400E")
-        @Tile("Block", "Block", t.Block, t.Options, "#B91C1C")
-        @Tile("Hold", "Hold", t.Hold, t.Options, "#B91C1C")
+        @Tile("Watch List", "Watch List", t.Watch, t.Options, "#BE123C")
+        @Tile("Block", "Block", t.Block, t.Options, "#6B21A8")
+        @Tile("Hold", "Hold", t.Hold, t.Options, "#990040")
         @Tile("Exception – B&M Head", "Exception", t.Exception, t.Options, "#C2410C")
     </div>
     <div class="card pf-tbl-card">
@@ -73,9 +73,9 @@ else
                             <td class="r"><button class="sn-num" @onclick='() => Drill(r.Key, "")'>@N(r.Options)</button></td>
                             <td class="r"><button class="sn-num" style="color:#00873E" @onclick='() => Drill(r.Key, "Allow")'>@N(r.Allow)</button></td>
                             <td class="r"><button class="sn-num" style="color:#B45309" @onclick='() => Drill(r.Key, "Reduce")'>@N(r.Reduce)</button></td>
-                            <td class="r"><button class="sn-num" style="color:#92400E" @onclick='() => Drill(r.Key, "Watch List")'>@N(r.Watch)</button></td>
-                            <td class="r"><button class="sn-num" style="color:#B91C1C" @onclick='() => Drill(r.Key, "Block")'>@N(r.Block)</button></td>
-                            <td class="r"><button class="sn-num" style="color:#B91C1C" @onclick='() => Drill(r.Key, "Hold")'>@N(r.Hold)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#BE123C" @onclick='() => Drill(r.Key, "Watch List")'>@N(r.Watch)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#6B21A8" @onclick='() => Drill(r.Key, "Block")'>@N(r.Block)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#990040" @onclick='() => Drill(r.Key, "Hold")'>@N(r.Hold)</button></td>
                             <td class="r"><button class="sn-num" style="color:#C2410C" @onclick='() => Drill(r.Key, "Exception")'>@N(r.Exception)</button></td>
                             <td class="r"><button class="sn-num" style="font-weight:800" @onclick='() => Drill(r.Key, "NotAllowed")'>@Pct(r.NotAllowedPct)</button></td>
                             <td>@Mix(r)</td>
@@ -143,9 +143,9 @@ else
         <div class="sn-mix" title="Allow @r.Allow · Reduce @r.Reduce · Watch List @r.Watch · Block @r.Block · Hold @r.Hold · Exception @r.Exception">
             <div style="width:@(W(r.Allow).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#22C55E"></div>
             <div style="width:@(W(r.Reduce).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#FCD34D"></div>
-            <div style="width:@(W(r.Watch).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#D97706"></div>
-            <div style="width:@(W(r.Block).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#EF4444"></div>
-            <div style="width:@(W(r.Hold).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#B91C1C"></div>
+            <div style="width:@(W(r.Watch).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#FDA4AF"></div>
+            <div style="width:@(W(r.Block).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#7C3AED"></div>
+            <div style="width:@(W(r.Hold).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#BE185D"></div>
             <div style="width:@(W(r.Exception).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#F97316"></div>
         </div>
     };

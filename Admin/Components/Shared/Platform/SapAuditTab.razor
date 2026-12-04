@@ -104,7 +104,7 @@ else
                                 <td><span class="pf-dp @(f.Verdict.StartsWith("Exception", StringComparison.Ordinal) ? "dp-exception" : "dp-block")">@f.Verdict</span></td>
                                 <td class="pf-small">@p.Buyer@if (!string.IsNullOrEmpty(p.BuyerUser)) { <div class="pf-muted">@p.BuyerUser</div> }</td>
                                 <td style="color:#B91C1C;font-weight:800">➜</td>
-                                <td class="pf-nowrap">@(l.DecidedAt != null ? Day(l.DecidedAt) : l.CreatedOn)</td>
+                                <td class="pf-nowrap">@(l.DecidedAt != null ? Day(l.DecidedAt) : IsoDay(l.CreatedOn))</td>
                                 <td>@if (l.LogId is long lid) { <button class="pf-id" @onclick="() => OnOpenDecision.InvokeAsync(lid)">@l.DecisionId</button> } else { <span class="pf-muted">—</span> }</td>
                                 <td class="pf-mono pf-small"><b>@l.Ga</b>@if (_r != null && p.LaterVendorCd != p.VendorCd && p.LaterVendorCd.Length > 0) { <div class="pf-muted">vendor @p.LaterVendorCd @p.LaterVendorName</div> }</td>
                                 <td><b>@l.Colour</b></td>
@@ -140,6 +140,8 @@ else
     }
 
     private static string Day(DateTimeOffset? t) => t == null ? "" : t.Value.ToOffset(Ist).ToString("dd MMM yyyy");
+    private static string IsoDay(string? ymd) =>
+        DateTime.TryParseExact(ymd ?? "", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d.ToString("dd MMM yyyy") : ymd ?? "";
     private static string LaterVerdict(SapAuditSide l) => l.LogId == null ? l.Verdict : l.Engine == "NEW" ? "Allow – new article" : l.Verdict;
 
     private async Task RunAsync()

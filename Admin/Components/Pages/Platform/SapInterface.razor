@@ -55,6 +55,12 @@ else
         case "test":
             @Test()
             break;
+        case "audit":
+            <SapAuditTab OnOpenDecision="OpenFromOtherTabAsync" />
+            break;
+        case "analytics":
+            <SapAnalyticsTab OnDrill="DrillAsync" />
+            break;
         default:
             @Overview()
             break;
@@ -65,7 +71,7 @@ else
     private static readonly (string Key, string Label)[] Tabs =
     {
         ("overview", "📡 Overview"), ("decisions", "⚖️ Decisions"), ("documents", "📄 PO documents"), ("events", "📨 Events"), ("users", "🔑 Technical users"),
-        ("codes", "🏷 Reason codes"), ("test", "🧪 Test decision")
+        ("codes", "🏷 Reason codes"), ("test", "🧪 Test decision"), ("audit", "🕵 Audit"), ("analytics", "📊 Analytics")
     };
 
     private static readonly TimeSpan Ist = TimeSpan.FromMinutes(330);
@@ -119,7 +125,8 @@ else
     }
     private static string VerdictClass(string? v) => v switch
     {
-        "ALLOW" => "dp-allow", "REDUCE" => "dp-reduce", "WATCH" => "dp-watch", "HOLD" => "dp-hold", "BLOCK" => "dp-block", _ => "dp-nodata"
+        "ALLOW" => "dp-allow", "REDUCE" => "dp-reduce", "WATCH" => "dp-watch", "HOLD" => "dp-hold", "BLOCK" => "dp-block",
+        "EXCEPTION – B&M HEAD" => "dp-exception", _ => "dp-nodata"
     };
 
     private RenderFragment Pill(string? verdict, string? fallback = null) => @<span class="pf-dp @VerdictClass(verdict)">@(verdict ?? fallback ?? "—")</span>;
@@ -176,15 +183,16 @@ else
         </div>
     };
 
-    // ── decisions ────────────────────────────────────────────
-    private SapDecisionListReq _dq = new() { Max = 200 };
-    private SapDecisionListResponse? _dl;
+    // ── decisions (Dec 2026: one row per article + colour, with the Article Master group and vendor) ──
+    private SapDecisionItemsReq _dq = new() { Max = 1000 };
+    private SapDecisionItemsResponse? _dl;
     private SapDecisionDetailResponse? _dd;
+    private string? _drillNote;
 
     private async Task LoadDecisionsAsync()
     {
         if (string.IsNullOrEmpty(_dq.From)) _dq.From = DateTimeOffset.UtcNow.ToOffset(Ist).AddDays(-6).ToString("yyyy-MM-dd");
-        var res = await ApiMasterService.SapDecisionsAsync(_dq);
+        var res = await ApiMasterService.SapDecisionItemsAsync(_dq);
         if (Ok(res)) _dl = res.Data;
     }
 
@@ -194,7 +202,47 @@ else
         if (Ok(res)) _dd = res.Data;
     }
 
-    private static readonly string[] DecisionHeaders = { "When", "Decision ID", "Request ID", "PO", "Mode", "Verdict", "Route", "Items", "ms", "HTTP", "User / IP" };
+    /// <summary>Audit: open a decision of a pair in the Decisions tab.</summary>
+    private async Task OpenFromOtherTabAsync(long id)
+    {
+        await SetTabAsync("decisions");
+        await OpenDecisionAsync(id);
+    }
+
+    /// <summary>Analytics: a clicked number opens those decisions (latest per option) in the Decisions tab.</summary>
+    private async Task DrillAsync(SapDecisionItemsReq req)
+    {
+        _dq = req;
+        _dd = null;
+        _drillNote = "From Analytics: " + (string.IsNullOrEmpty(req.ViewKey) ? "all rows" : req.ViewKey) +
+                     (string.IsNullOrEmpty(req.Category) ? "" : " · " + (req.Category == "NotAllowed" ? "not allowed" : req.Category)) +
+                     (string.IsNullOrEmpty(req.Concept) ? "" : " · " + req.Concept + " concept") + " · latest decision of each option, " + req.From + " to " + req.To;
+        await SetTabAsync("decisions");
+    }
+
+    private async Task ClearDrillAsync()
+    {
+        _dq = new SapDecisionItemsReq { From = _dq.From, To = _dq.To, Max = 1000 };
+        _drillNote = null;
+        await LoadDecisionsAsync();
+    }
+
+    private async Task ExportDecisionsAsync()
+    {
+        if (_dl == null || _dl.Items.Count == 0) { _error = "Nothing to export"; return; }
+        string[] head = { "When", "Decision ID", "Request ID", "PO", "MRA (document)", "Item", "Generic Article", "Colour", "Brand Type", "Division", "MC Cd", "MC Desc",
+                          "MRP", "Flag", "Vendor Cd", "Vendor Name", "Concept", "Delivery month", "Qty", "Verdict", "Tool decision", "Route", "Mode", "HTTP", "User" };
+        var rows = _dl.Items.Select(r => new object?[]
+        {
+            r.DecidedAt.ToOffset(Ist).ToString("yyyy-MM-dd HH:mm:ss"), r.DecisionId, r.RequestId, r.PoNumber, r.DocumentNo, r.PoItem, r.Ga.Length > 0 ? r.Ga : r.GenericArticle,
+            r.Colour, r.BrandType, r.Division, r.McCd, r.McDesc, r.Mrp, r.Flag, r.VendorCd, r.VendorName, r.Concept, r.DeliveryMonth, r.OrderQty, r.VerdictLabel,
+            r.EngineDecision, r.RouteTo, r.Mode, r.HttpStatus, r.TechUser
+        });
+        await Files.SaveAsync(XlsxSheet.Build("SAP_Decisions_" + _dq.From + "_to_" + (_dq.To ?? DateTimeOffset.UtcNow.ToOffset(Ist).ToString("yyyy-MM-dd")) + ".xlsx", "Decisions", head, rows));
+    }
+
+    private static readonly string[] DecisionHeaders = { "When", "Decision ID", "Request ID", "Generic article", "Colour", "Brand type", "MC Cd", "MC Desc", "MRP", "Flag",
+                                                         "Vendor Cd", "Vendor name", "Qty", "Verdict", "Route", "User" };
     private static readonly string[] ItemHeaders = { "Item", "Article → GM", "Colour", "Month", "Qty", "Verdict", "Max qty", "Reason", "Engine", "Metrics" };
 
     private RenderFragment Decisions() => __builder =>
@@ -202,11 +250,11 @@ else
         <div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
             <div><div class="pf-lbl">From</div><input type="date" class="pf-in" value="@_dq.From" @onchange="e => _dq.From = e.Value?.ToString()" data-testid="sd-from" /></div>
             <div><div class="pf-lbl">To</div><input type="date" class="pf-in" value="@_dq.To" @onchange="e => _dq.To = e.Value?.ToString()" /></div>
-            <div><div class="pf-lbl">PO / request ID</div><input class="pf-in" @bind="_dq.PoNumber" placeholder="4500099001" data-testid="sd-po" /></div>
+            <div><div class="pf-lbl">PO / request ID / article / vendor</div><input class="pf-in" style="min-width:260px" @bind="_dq.Q" placeholder="4500099001, 1121102505, 22836…" title="Several values: separate them with commas" data-testid="sd-po" /></div>
             <div>
                 <div class="pf-lbl">Verdict</div>
                 <select class="pf-in" @bind="_dq.Verdict" data-testid="sd-verdict">
-                    <option value="">All</option><option>ALLOW</option><option>REDUCE</option><option>WATCH</option><option>HOLD</option><option>BLOCK</option>
+                    <option value="">All</option><option>ALLOW</option><option>REDUCE</option><option>WATCH</option><option>HOLD</option><option value="EXCEPTION">EXCEPTION – B&amp;M HEAD</option><option>BLOCK</option>
                 </select>
             </div>
             <div>
@@ -218,8 +266,17 @@ else
                 <select class="pf-in" @bind="_dq.Status"><option value="all">All</option><option value="ok">Verdict (200)</option><option value="error">NOT_CHECKED (4xx / 503)</option></select>
             </div>
             <button class="btn-pri" @onclick="LoadDecisionsAsync" data-testid="sd-show">Show</button>
-            @if (_dl != null) { <span class="pf-count" style="margin-left:auto">@_dl.Total decision call(s)@(_dl.Total > _dl.Items.Count ? " (latest " + _dl.Items.Count + ")" : "")</span> }
+            @if (_dl != null) { <span class="pf-count">@_dl.Total row(s) (article + colour)@(_dl.Total > _dl.Items.Count ? " – newest " + _dl.Items.Count + " shown" : "")</span> }
+            <button class="btn-pri" style="margin-left:auto;background:#1A4FAF" @onclick="ExportDecisionsAsync" data-testid="sd-excel">⬇ Excel</button>
         </div>
+        if (_drillNote != null)
+        {
+            <div class="pf-note" data-testid="sd-drill">@_drillNote <button class="btn-sec btn-sm" style="margin-left:8px" @onclick="ClearDrillAsync">✕ Show all decisions</button></div>
+        }
+        if (_dl is { ArticleMasterLoaded: false })
+        {
+            <div class="pf-note">No Article Master is loaded: the group and vendor columns stay empty. Upload it on Data Setup.</div>
+        }
         if (_dd?.Decision is { } h)
         {
             <div class="card" style="padding:14px 18px;margin-bottom:12px;border-left:4px solid var(--vmm-pink)" data-testid="sd-detail">
@@ -262,22 +319,27 @@ else
             </div>
         }
         if (_dl == null) { <div class="pf-empty">Loading…</div> return; }
-        <PfTable Headers="DecisionHeaders" Count="_dl.Items.Count" Empty="No decisions in this range.">
+        <PfTable Headers="DecisionHeaders" Count="_dl.Items.Count" Empty="No decisions in this range." MaxHeight="64vh">
             @foreach (var r in _dl.Items)
             {
-                var id = r.Id;
-                <tr>
+                var id = r.LogId;
+                <tr data-testid="sd-row">
                     <td class="pf-nowrap">@When(r.DecidedAt)</td>
-                    <td><button class="pf-id" @onclick="() => OpenDecisionAsync(id)" data-testid="sd-open">@(r.DecisionId ?? "#" + r.Id)</button></td>
-                    <td class="pf-mono pf-small">@r.RequestId</td>
-                    <td>@r.PoNumber</td>
-                    <td class="pf-small">@r.Mode@(r.IsTest ? " · test" : "")</td>
-                    <td>@Pill(r.OverallVerdict, r.ErrorCode)</td>
+                    <td><button class="pf-id" @onclick="() => OpenDecisionAsync(id)" data-testid="sd-open">@(r.DecisionId ?? "#" + r.LogId)</button></td>
+                    <td class="pf-mono pf-small">@r.RequestId@if (!string.IsNullOrEmpty(r.PoNumber)) { <div class="pf-muted">PO @r.PoNumber</div> }@if (!string.IsNullOrEmpty(r.DocumentNo)) { <div class="pf-muted">MRA @r.DocumentNo.TrimStart('0')</div> }</td>
+                    <td class="pf-mono pf-small">@(r.Ga.Length > 0 ? r.Ga : r.GenericArticle)</td>
+                    <td><b>@r.Colour</b></td>
+                    <td class="pf-small">@r.BrandType</td>
+                    <td class="pf-mono pf-small">@r.McCd</td>
+                    <td class="pf-small">@r.McDesc</td>
+                    <td class="pf-small">@r.Mrp</td>
+                    <td class="pf-small">@r.Flag</td>
+                    <td class="pf-mono pf-small">@r.VendorCd</td>
+                    <td class="pf-small">@r.VendorName</td>
+                    <td class="pf-nowrap">@Qty(r.OrderQty)</td>
+                    <td>@Pill(r.VerdictLabel)@if (r.HttpStatus != 200) { <div class="pf-small" style="color:#DC2626;font-weight:700">HTTP @r.HttpStatus</div> }</td>
                     <td class="pf-small">@r.RouteTo</td>
-                    <td>@r.ItemCount</td>
-                    <td>@r.DurationMs</td>
-                    <td style="color:@(r.HttpStatus == 200 ? "inherit" : "#DC2626");font-weight:700">@r.HttpStatus</td>
-                    <td class="pf-small">@r.TechUser<br /><span class="pf-muted">@r.ClientIp</span></td>
+                    <td class="pf-small">@r.TechUser@(r.IsTest ? " · test" : "")</td>
                 </tr>
             }
         </PfTable>

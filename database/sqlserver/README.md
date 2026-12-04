@@ -205,7 +205,7 @@ password.
 | `PRO_GET_ALL_API` | `ALL`, `BY_TASK` | API master list (`APIService.GetAllApi` / `GetSpecificApiData`, not IStore) |
 | `PRO_SAP_TECH_USER` | `GET`, `LIST`, `ADD`, `SET_PASSWORD`, `SET_ACTIVE`, `UNLOCK`, `LOGIN_OK`, `LOGIN_FAIL` | SAP technical users (Basic auth, lockout, last call) — `SapSqlServerRepository` |
 | `PRO_SAP_DECISION_SAVE` | `NEXT_ID`, `INSERT` | decision id from `SAP_DECISION_SEQ`; log row + items (`@Items` JSON) in one transaction; a second HTTP-200 row for a request_id → 50409 (filtered unique index `UX_SAP_DECISION_LOG_Request`, no range locks) |
-| `PRO_SAP_DECISION_GET` | `BY_REQUEST`, `BY_ID`, `LIST`, `STATS` | idempotency lookup (body hash + stored response), detail with items, filtered list, counts + latency percentiles |
+| `PRO_SAP_DECISION_GET` | `BY_REQUEST`, `BY_ID`, `LIST`, `ITEMS`, `STATS` | idempotency lookup (body hash + stored response), detail with items, filtered list, one row per decision item in a date range (Decisions tab item by item, Audit, Analytics — Dec 2026), counts + latency percentiles |
 | `PRO_SAP_EVENTS_SAVE` | — | one /events batch in one transaction: de-duplication by msg_id (Dup_Count), LATE flag by queue seq, parked events stored with their error, `Applied = 0` |
 | `PRO_SAP_EVENTS_GET` | `STATUS`, `LIST`, `BY_ID` | feed status (lag, last seq, counts), filtered list, one event with payload |
 | `PRO_SAP_REASON_CODES` | `LIST`, `ACTIVE`, `SAVE` | reason codes; active exception codes + version (GET /reason-codes); add / change an exception code |

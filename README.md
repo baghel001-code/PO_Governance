@@ -65,6 +65,24 @@ selling at or below it (`BsrPeerRank.Band`; `quartile_` now holds the band).
   `route_to` = BMHEAD** (MRA Level 8); other codes keep their names with texts in bands.
 * GRC back-testing and the colour recommendations keep their own quartile measures (reports, not decisions).
 
+**SAP Interface and MRA Queues — view, audit and reporting (4 Dec 2026; decision logic unchanged):**
+* **Decisions tab item by item:** `PRO_SAP_DECISION_GET` `ITEMS` (one row per decision item, a NOT_CHECKED answer = one row)
+  → `SapInsightsService` / `SapInsights.Enrich` adds the Article Master group (Brand Type, Division, MC Cd, MC Desc, MRP,
+  Flag) and vendor (`Vendor`, `VENDOR NAME`) by generic article (last 10 digits) and the SCR owners. Search by PO, request,
+  decision, MRA number, article, colour, MC or vendor (comma-separated values = any); verdict filter incl. EXCEPTION;
+  ⬇ Excel = what is on screen. API `SapDecisionItems` (`PO_SAP_DECISION_ITEMS`).
+* **🕵 Audit (admin):** multi concept Block / Exception items whose key (Brand + MC + MRP + Flag + Colour, + Vendor with
+  "same vendor") turns up within the look-ahead (default 90 days) under a **different** generic article that was allowed
+  (incl. Allow – new article), or as an MRA of such an article (MRA file + live). One pair per (blocked option, new
+  option), the latest block before it. Report only. API `SapAudit` (`PO_SAP_AUDIT`).
+* **📊 Analytics (admin):** each option (GA + colour) once, on its latest decision in the range; Allow = ALLOW, Block =
+  BLOCK, Exception = Exception – B&M Head, Hold = HOLD / REDUCE / WATCH; view by Brand › Division, buyer, Division Head or
+  Category Head (SCR); a number opens those decisions in the Decisions tab. API `SapAnalytics` (`PO_SAP_ANALYTICS`).
+* **MRA Queues:** columns Created on, Colour, Brand type, MC Cd, MC Desc, MRP, Flag, Vendor Cd, Vendor Desc (table + Excel);
+  filters Concept, Brand type, MC, MRP, Flag, Colour; search by PO number and vendor; date range on MRA created on /
+  delivery date (table + Excel, file name carries it). `MraArticleInfo` now has `VendorCd` / `VendorName`.
+* **Deploy:** run `05_sap_interface.sql` (new `ITEMS` command) and `04_api_master.sql` (three new `PO_SAP_*` rows).
+
 ## Solution layout
 
 | Project | What it holds |
@@ -90,7 +108,7 @@ selling at or below it (`BsrPeerRank.Band`; `quartile_` now holds the band).
 | Category | 📄 Today's requests, 📊 Insights, 🎬 Video, ❓ How it works | `/category/requests`, `/category/insights`, `/category/video`, `/category/how-it-works` |
 | Both | ✅ Approvals, 🗂 History | `/approvals`, `/history` |
 | Admin | 👥 Users & Security (users, SCR import, audit, backups, feedback) | `/admin/users`, `/admin/audit`, `/admin/backups`, `/admin/feedback` |
-| Admin | 🔌 SAP Interface (overview / feed lag, decisions with items + JSON, events, technical users, reason codes, test decision) — user menu | `/admin/sap` |
+| Admin | 🔌 SAP Interface (overview / feed lag, decisions item by item with group + vendor + JSON, events, technical users, reason codes, test decision, 🕵 Audit, 📊 Analytics) — user menu | `/admin/sap` |
 
 Roles are the same as v1.1.4: admin, planner, cathead, buyer. The API enforces them; the portal only hides what a role can't use.
 

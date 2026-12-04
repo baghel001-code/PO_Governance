@@ -92,6 +92,9 @@ namespace Domain.Entities.Common
         public string? PO_SAP_OVERVIEW { get; set; }
         public string? PO_SAP_DECISION_LIST { get; set; }
         public string? PO_SAP_DECISION_GET { get; set; }
+        public string? PO_SAP_DECISION_ITEMS { get; set; }
+        public string? PO_SAP_AUDIT { get; set; }
+        public string? PO_SAP_ANALYTICS { get; set; }
         public string? PO_SAP_EVENT_LIST { get; set; }
         public string? PO_SAP_EVENT_GET { get; set; }
         public string? PO_SAP_TECH_USER_LIST { get; set; }

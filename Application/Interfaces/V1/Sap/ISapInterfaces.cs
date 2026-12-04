@@ -30,6 +30,9 @@ namespace Application.Interfaces.V1.Sap
         /// <summary>Stores a decision log row and its items. Throws <see cref="Domain.Exceptions.SapRequestIdTakenException"/> when an answered row for the request_id exists.</summary>
         Task<long> SaveDecisionAsync(SapDecisionLogRow row, IReadOnlyList<SapDecisionItemRow> items, CancellationToken ct = default);
         Task<SapDecisionListResponse> ListDecisionsAsync(SapDecisionListReq req, int tzOffsetMinutes, CancellationToken ct = default);
+        /// <summary>One row per decision item in the date range (yyyy-MM-dd, both included), newest first (PRO_SAP_DECISION_GET ITEMS).</summary>
+        Task<List<SapDecisionItemView>> ListDecisionItemsAsync(string? from, string? to, string? mode, string? status, bool includeTests, int max,
+                                                               int tzOffsetMinutes, CancellationToken ct = default);
         Task<SapDecisionDetailResponse> GetDecisionAsync(long id, CancellationToken ct = default);
         Task<SapDecisionStats> DecisionStatsAsync(string today, int tzOffsetMinutes, CancellationToken ct = default);
         /// <summary>The decision of a verdict-link token with its items and documents; null when the token is unknown.</summary>
@@ -125,6 +128,17 @@ namespace Application.Interfaces.V1.Sap
     {
         Task<SapPingResponse> PingAsync(SapCallContext caller, CancellationToken ct = default);
         Task<SapReasonCodesResponse> ReasonCodesAsync(CancellationToken ct = default);
+    }
+
+    /// <summary>
+    /// SAP Interface (admin, Dec 2026): the Decisions tab item by item with group / vendor, the Audit tab (blocked options raised
+    /// again under a new article code) and the Analytics tab (decision counts). Report only.
+    /// </summary>
+    public interface ISapInsightsService
+    {
+        Task<SapDecisionItemsResponse> DecisionItemsAsync(SapDecisionItemsReq req, CancellationToken ct = default);
+        Task<SapAuditResponse> AuditAsync(SapAuditReq req, CancellationToken ct = default);
+        Task<SapAnalyticsResponse> AnalyticsAsync(SapAnalyticsReq req, CancellationToken ct = default);
     }
 
     /// <summary>The portal's SAP monitoring screen (/admin/sap).</summary>

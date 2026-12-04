@@ -207,6 +207,20 @@ namespace Infrastructure.Repositories
             return new SapDecisionListResponse { Items = rows, Total = p.Get<int?>("@Total") ?? rows.Count };
         }
 
+        public Task<List<SapDecisionItemView>> ListDecisionItemsAsync(string? from, string? to, string? mode, string? status, bool includeTests, int max,
+                                                                      int tzOffsetMinutes, CancellationToken ct = default)
+        {
+            var p = P("ITEMS");
+            p.Add("@From", Date(from), DbType.Date);
+            p.Add("@To", Date(to), DbType.Date);
+            p.Add("@Mode", string.IsNullOrWhiteSpace(mode) ? null : mode.Trim().ToUpperInvariant(), DbType.String, size: 10);
+            p.Add("@Status", string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToLowerInvariant(), DbType.String, size: 10);
+            p.Add("@Include_Tests", includeTests, DbType.Boolean);
+            p.Add("@Max", max, DbType.Int32);
+            p.Add("@Tz_Offset_Min", tzOffsetMinutes, DbType.Int32);
+            return ListAsync<SapDecisionItemView>(DecisionGetSp, p, ct);
+        }
+
         public async Task<SapDecisionDetailResponse> GetDecisionAsync(long id, CancellationToken ct = default)
         {
             var p = P("BY_ID");
@@ -415,6 +429,8 @@ namespace Infrastructure.Repositories
         public Task<long> NextDecisionSeqAsync(CancellationToken ct = default) => throw Fail();
         public Task<long> SaveDecisionAsync(SapDecisionLogRow row, IReadOnlyList<SapDecisionItemRow> items, CancellationToken ct = default) => throw Fail();
         public Task<SapDecisionListResponse> ListDecisionsAsync(SapDecisionListReq req, int tzOffsetMinutes, CancellationToken ct = default) => throw Fail();
+        public Task<List<SapDecisionItemView>> ListDecisionItemsAsync(string? from, string? to, string? mode, string? status, bool includeTests, int max,
+                                                                      int tzOffsetMinutes, CancellationToken ct = default) => throw Fail();
         public Task<SapDecisionDetailResponse> GetDecisionAsync(long id, CancellationToken ct = default) => throw Fail();
         public Task<SapDecisionStats> DecisionStatsAsync(string today, int tzOffsetMinutes, CancellationToken ct = default) => throw Fail();
         public Task<List<SapEventSaveResult>> SaveEventsAsync(IReadOnlyList<SapEventInsert> events, string? queue, string? sourceSystem, string? client, string? techUser, string batchId, CancellationToken ct = default) => throw Fail();

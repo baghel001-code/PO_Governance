@@ -588,6 +588,27 @@ BEGIN
               FROM dbo.SAP_DECISION_LOG l JOIN @rows r ON r.Id = l.Id
              ORDER BY l.Id DESC;
         END
+        ELSE IF @Cmd = N'ITEMS'
+        BEGIN
+            /* Dec 2026: one row per decision item, newest first (a decision without logged items, e.g. a NOT_CHECKED
+               answer, is one row with empty item fields): the Decisions tab item by item and the Audit / Analytics tabs.
+               The API adds the Article Master group and vendor and the SCR owners, and does the search. */
+            SELECT TOP (ISNULL(@Max, 100000)) l.Id AS LogId, l.Decision_Id AS DecisionId, l.Request_Id AS RequestId, l.Po_Number AS PoNumber,
+                   l.Buyer_User AS BuyerUser, l.Mode, l.Route_To AS RouteTo, l.Overall_Verdict AS OverallVerdict, l.Http_Status AS HttpStatus,
+                   l.Error_Code AS ErrorCode, l.Tech_User AS TechUser, l.Client_Ip AS ClientIp, l.Is_Test AS IsTest, l.Decided_At AS DecidedAt,
+                   l.Item_Count AS ItemCount, d.Document_No AS DocumentNo,
+                   i.Po_Item AS PoItem, i.Generic_Article AS GenericArticle, i.Gm, i.Colour, i.Colour_Sent AS ColourSent,
+                   i.Delivery_Month AS DeliveryMonth, i.Order_Qty AS OrderQty, i.Verdict, i.Engine, i.Engine_Decision AS EngineDecision
+              FROM dbo.SAP_DECISION_LOG l
+              LEFT JOIN dbo.SAP_DECISION_ITEMS i ON i.Decision_Log_Id = l.Id
+              LEFT JOIN dbo.SAP_DECISION_DOCUMENTS d ON d.Decision_Log_Id = l.Id AND d.Is_Current = 1
+             WHERE (@From IS NULL OR CAST(SWITCHOFFSET(l.Decided_At, @Tz_Offset_Min) AS DATE) >= @From)
+               AND (@To IS NULL OR CAST(SWITCHOFFSET(l.Decided_At, @Tz_Offset_Min) AS DATE) <= @To)
+               AND (ISNULL(@Include_Tests, 0) = 1 OR l.Is_Test = 0)
+               AND (@Mode IS NULL OR @Mode = N'' OR l.Mode = @Mode)
+               AND (@Status IS NULL OR @Status IN (N'', N'all') OR (@Status = N'ok' AND l.Http_Status = 200) OR (@Status = N'error' AND l.Http_Status <> 200))
+             ORDER BY l.Id DESC, i.Po_Item, i.Id;
+        END
         ELSE IF @Cmd = N'STATS'
         BEGIN
             DECLARE @p50 FLOAT, @p95 FLOAT, @mx INT;

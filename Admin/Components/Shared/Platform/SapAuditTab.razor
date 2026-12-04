@@ -1,0 +1,173 @@
+@* SAP Interface › Audit (admin, Dec 2026): multi concept Block / Exception – B&M Head options raised again under a NEW generic
+   article with the same Brand + MC + MRP + Flag + Colour (+ Vendor) and allowed, or raised as an MRA, within the look-ahead.
+   Report only — no decision is changed. API: PO_SAP_AUDIT. *@
+@using Domain.Entities.Sap
+@using DecisionEngine.Common
+@inject FileDownloadService Files
+
+<div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end" data-testid="sa-filters">
+    <div><div class="pf-lbl">First decision from</div><input type="date" class="pf-in" value="@_q.From" @onchange="e => _q.From = e.Value?.ToString()" data-testid="sa-from" /></div>
+    <div><div class="pf-lbl">To</div><input type="date" class="pf-in" value="@_q.To" @onchange="e => _q.To = e.Value?.ToString()" /></div>
+    <div>
+        <div class="pf-lbl">Look-ahead</div>
+        <select class="pf-in" @bind="_q.LookAheadDays"><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="180">180 days</option></select>
+    </div>
+    <div>
+        <div class="pf-lbl">Match on</div>
+        <div class="pf-in" style="display:flex;gap:12px;align-items:center;background:#F0FDF4">
+            <label style="cursor:pointer"><input type="radio" name="sa-match" checked="@(_q.Match != "any")" @onchange='() => _q.Match = "vendor"' data-testid="sa-match-vendor" /> a) Same vendor: Brand + MC + MRP + Flag + Colour + Vendor</label>
+            <label style="cursor:pointer"><input type="radio" name="sa-match" checked="@(_q.Match == "any")" @onchange='() => _q.Match = "any"' data-testid="sa-match-any" /> b) Any vendor</label>
+        </div>
+    </div>
+    <div>
+        <div class="pf-lbl">First verdict</div>
+        <select class="pf-in" @bind="_q.FirstVerdict"><option value="both">Block + Exception</option><option value="block">Block</option><option value="exception">Exception – B&amp;M Head</option></select>
+    </div>
+    <div>
+        <div class="pf-lbl">Buyer</div>
+        <select class="pf-in" @bind="_q.Buyer"><option value="">All</option>@foreach (var b in _r?.BuyerList ?? new()) { <option>@b</option> }</select>
+    </div>
+    <div>
+        <div class="pf-lbl">Vendor</div>
+        <select class="pf-in" style="max-width:220px" @bind="_q.Vendor"><option value="">All</option>@foreach (var b in _r?.VendorList ?? new()) { <option>@b</option> }</select>
+    </div>
+    <div>
+        <div class="pf-lbl">Brand type</div>
+        <select class="pf-in" @bind="_q.Brand"><option value="">All</option>@foreach (var b in _r?.BrandList ?? new()) { <option>@b</option> }</select>
+    </div>
+    <div>
+        <div class="pf-lbl">Division</div>
+        <select class="pf-in" @bind="_q.Division"><option value="">All</option>@foreach (var b in _r?.DivisionList ?? new()) { <option>@b</option> }</select>
+    </div>
+    <div>
+        <div class="pf-lbl">MC</div>
+        <select class="pf-in" style="max-width:200px" @bind="_q.Mc"><option value="">All</option>@foreach (var b in _r?.McList ?? new()) { <option>@b</option> }</select>
+    </div>
+    <button class="btn-pri" disabled="@_busy" @onclick="RunAsync" data-testid="sa-run">@(_busy ? "Running…" : "Run")</button>
+    <button class="btn-pri" style="background:#1A4FAF" @onclick="ExcelAsync" data-testid="sa-excel">⬇ Excel</button>
+</div>
+
+@if (_err != null)
+{
+    <div class="card pf-err">@_err</div>
+}
+@if (_r == null)
+{
+    <div class="pf-empty">@(_busy ? "Running…" : "Choose the range and press Run.")</div>
+}
+else
+{
+    @if (!_r.ArticleMasterLoaded)
+    {
+        <div class="pf-note">No Article Master is loaded: the group key cannot be built, so no pair can be found. Upload it on Data Setup.</div>
+    }
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px" data-testid="sa-tiles">
+        <div class="card" style="padding:10px 14px"><div class="pf-lbl">Pairs found</div><div style="font-size:22px;font-weight:800;color:#B91C1C">@_r.Pairs.Count</div><div class="pf-small pf-muted">of @_r.Checked blocked / exception decision(s) checked</div></div>
+        <div class="card" style="padding:10px 14px"><div class="pf-lbl">Qty allowed on the new codes</div><div style="font-size:22px;font-weight:800">@Js.Fmt(_r.QtyAllowed)</div></div>
+        <div class="card" style="padding:10px 14px"><div class="pf-lbl">Buyers involved</div><div style="font-size:22px;font-weight:800">@_r.Buyers</div></div>
+        <div class="card" style="padding:10px 14px"><div class="pf-lbl">Median days between</div><div style="font-size:22px;font-weight:800">@(_r.MedianDays?.ToString("0.#") ?? "—")</div></div>
+    </div>
+    @if (_r.Pairs.Count == 0)
+    {
+        <div class="card pf-empty">No blocked option was raised again under a new article code in this range.</div>
+    }
+    else
+    {
+        <div class="card pf-tbl-card">
+            <div class="pf-tbl-wrap" style="max-height:64vh">
+                <table class="sum-tbl" data-testid="sa-table">
+                    <thead>
+                        <tr>
+                            <th colspan="8" style="background:#FEF2F2;color:#B91C1C">First decision (blocked / exception)</th>
+                            <th></th>
+                            <th colspan="7" style="background:#F0FDF4;color:#00873E">Later – same configuration, new article code</th>
+                            <th>Days</th>
+                        </tr>
+                        <tr>
+                            <th>Date</th><th>Decision ID</th><th>Generic article</th><th>Colour</th><th>Group (Brand · MC · MRP · Flag)</th><th>Vendor</th><th>Verdict</th><th>Buyer</th>
+                            <th></th>
+                            <th>Date</th><th>Decision ID</th><th>New generic article</th><th>Colour</th><th>Verdict</th><th>MRA / PO</th><th>Qty</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in _r.Pairs)
+                        {
+                            var f = p.First; var l = p.Later;
+                            <tr data-testid="sa-pair">
+                                <td class="pf-nowrap">@Day(f.DecidedAt)</td>
+                                <td>@if (f.LogId is long fid) { <button class="pf-id" @onclick="() => OnOpenDecision.InvokeAsync(fid)">@f.DecisionId</button> }</td>
+                                <td class="pf-mono pf-small">@f.Ga</td>
+                                <td><b>@f.Colour</b></td>
+                                <td class="pf-small">@p.BrandType · @p.McCd @p.McDesc · ₹@p.Mrp · @p.Flag</td>
+                                <td class="pf-small"><span class="pf-mono">@p.VendorCd</span><div class="pf-muted">@p.VendorName</div></td>
+                                <td><span class="pf-dp @(f.Verdict.StartsWith("Exception", StringComparison.Ordinal) ? "dp-exception" : "dp-block")">@f.Verdict</span></td>
+                                <td class="pf-small">@p.Buyer@if (!string.IsNullOrEmpty(p.BuyerUser)) { <div class="pf-muted">@p.BuyerUser</div> }</td>
+                                <td style="color:#B91C1C;font-weight:800">➜</td>
+                                <td class="pf-nowrap">@(l.DecidedAt != null ? Day(l.DecidedAt) : l.CreatedOn)</td>
+                                <td>@if (l.LogId is long lid) { <button class="pf-id" @onclick="() => OnOpenDecision.InvokeAsync(lid)">@l.DecisionId</button> } else { <span class="pf-muted">—</span> }</td>
+                                <td class="pf-mono pf-small"><b>@l.Ga</b>@if (_r != null && p.LaterVendorCd != p.VendorCd && p.LaterVendorCd.Length > 0) { <div class="pf-muted">vendor @p.LaterVendorCd @p.LaterVendorName</div> }</td>
+                                <td><b>@l.Colour</b></td>
+                                <td><span class="pf-dp @(l.LogId != null ? "dp-allow" : "dp-nodata")">@LaterVerdict(l)</span></td>
+                                <td class="pf-small">@if (!string.IsNullOrEmpty(l.MraNo)) { <div>MRA @l.MraNo</div> }@if (!string.IsNullOrEmpty(l.PoNumber)) { <div class="pf-muted">PO @l.PoNumber</div> }</td>
+                                <td class="pf-nowrap">@(l.Qty is double q ? Js.Fmt(q) : "—")</td>
+                                <td><b>@p.Days</b></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    <div class="pf-note" style="margin-top:10px">Key built from the Article Master by article code. “Any vendor” widens the match to Brand + MC + MRP + Flag + Colour. MRAs of the new article come from the MRA file and SAP's live changes. Report only – no decision is changed. Visible to Admin only.</div>
+}
+
+@code {
+    [Parameter] public EventCallback<long> OnOpenDecision { get; set; }
+
+    private static readonly TimeSpan Ist = TimeSpan.FromMinutes(330);
+    private SapAuditReq _q = new();
+    private SapAuditResponse? _r;
+    private bool _busy;
+    private string? _err;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateTimeOffset.UtcNow.ToOffset(Ist);
+        _q.From = today.AddDays(-90).ToString("yyyy-MM-dd");
+        _q.To = today.ToString("yyyy-MM-dd");
+        await RunAsync();
+    }
+
+    private static string Day(DateTimeOffset? t) => t == null ? "" : t.Value.ToOffset(Ist).ToString("dd MMM yyyy");
+    private static string LaterVerdict(SapAuditSide l) => l.LogId == null ? l.Verdict : l.Engine == "NEW" ? "Allow – new article" : l.Verdict;
+
+    private async Task RunAsync()
+    {
+        _busy = true;
+        _err = null;
+        try
+        {
+            var res = await ApiMasterService.SapAuditAsync(_q);
+            if (res.IsSuccess && res.Data != null) _r = res.Data;
+            else _err = res.responseMessage ?? "Error";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ExcelAsync()
+    {
+        if (_r == null || _r.Pairs.Count == 0) { _err = "Nothing to export"; return; }
+        string[] head = { "First date", "First decision ID", "Generic article", "Colour", "Brand Type", "Division", "MC Cd", "MC Desc", "MRP", "Flag", "Vendor Cd",
+                          "Vendor Name", "First verdict", "Buyer", "Buyer (SAP user)", "Later date", "Later decision ID", "New generic article", "New colour",
+                          "New vendor Cd", "New vendor Name", "Later verdict", "MRA", "PO", "Qty", "Days between" };
+        var rows = _r.Pairs.Select(p => new object?[]
+        {
+            p.First.DecidedAt?.ToOffset(Ist).ToString("yyyy-MM-dd"), p.First.DecisionId, p.First.Ga, p.First.Colour, p.BrandType, p.Division, p.McCd, p.McDesc, p.Mrp,
+            p.Flag, p.VendorCd, p.VendorName, p.First.Verdict, p.Buyer, p.BuyerUser, p.Later.DecidedAt?.ToOffset(Ist).ToString("yyyy-MM-dd") ?? p.Later.CreatedOn,
+            p.Later.DecisionId, p.Later.Ga, p.Later.Colour, p.LaterVendorCd, p.LaterVendorName, LaterVerdict(p.Later), p.Later.MraNo, p.Later.PoNumber, p.Later.Qty, p.Days
+        });
+        var match = _q.Match == "any" ? "any-vendor" : "same-vendor";
+        await Files.SaveAsync(XlsxSheet.Build("SAP_Audit_" + match + "_" + _q.From + "_to_" + _q.To + ".xlsx", "Audit", head, rows));
+    }
+}

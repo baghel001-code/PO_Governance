@@ -116,6 +116,8 @@ else
     private bool _busy;
     private string _tab = "queues";
     private string _tile = "", _q = "", _lv = "", _ch = "", _dh = "", _mon = "", _dec = "", _gb = "", _counted = "";
+    // Dec 2026: concept, group and colour filters and a date range on "MRA created on" / "Delivery date" (both days included)
+    private string _concept = "", _brand = "", _mc = "", _mrp = "", _flag = "", _colour = "", _dateOn = "created", _from = "", _to = "";
     private bool _mine;
     private MraRowDto? _open;
 
@@ -128,6 +130,15 @@ else
     private static string DecCls(string g) => g switch { "Allow" => "d-al", "Reduce" => "d-rd", "Watch List" => "d-wl", "Hold" => "d-hd", "Block" => "d-bk", "No Plan" => "d-np", "Other" => "d-ot", _ => "d-ns" };
     private static string Group(MraArticleInfo? i) => i == null ? "(not in Article Master)" : string.Join(" · ", i.Brand, string.IsNullOrEmpty(i.McDesc) ? i.McCd : i.McDesc, "₹" + i.Mrp, i.Flag);
     private static string Time(DateTimeOffset? t) => t == null ? "—" : Fmt.When(t.Value.ToString("o"));
+    /// <summary>MRA created on (yyyy-MM-dd): from the MRA file, or the day SAP created it live.</summary>
+    private static string CreatedOn(MraState m)
+    {
+        if (!string.IsNullOrEmpty(m.CreatedOn)) return m.CreatedOn!;
+        if (m.CreatedLive && m.OccurredAt is { Length: >= 10 } o && o[4] == '-') return o[..10];
+        return m.CreatedLive && m.ChangedAt is { } t ? t.ToOffset(TimeSpan.FromMinutes(330)).ToString("yyyy-MM-dd") : "";
+    }
+    private static string Concept(MraClass c) => c.Info == null ? "Not in Article Master" : c.Single ? "Single concept" : "Multi concept";
+    private static IEnumerable<string> PoNos(MraState m) => (m.PoNo is { Length: > 0 } p ? new[] { p } : Array.Empty<string>()).Concat(m.Pos.Select(x => x.Po)).Where(x => x.Length > 0).Distinct();
     private static string PoStatusText(string? st) => st switch { "3" => "Released", "1" or "2" => "Unreleased", "C" => "Closed", "mixed" => "Mixed", _ => st ?? "" };
 
     private sealed record Tile(string K, string G, string Label, string Sub, Func<MraRowDto, bool> F);
@@ -195,10 +206,24 @@ else
             if (_dh.Length > 0 && x.C.DhEmail != _dh) return false;
             if (_mon.Length > 0 && x.C.Mon != _mon) return false;
             if (!skipDec && _dec.Length > 0 && x.DecGroup != _dec) return false;
+            if (_concept.Length > 0 && Concept(x.C) != _concept) return false;
+            if (_brand.Length > 0 && (x.C.Info?.Brand ?? "") != _brand) return false;
+            if (_mc.Length > 0 && (x.C.Info?.McDesc ?? "") != _mc) return false;
+            if (_mrp.Length > 0 && (x.C.Info?.Mrp ?? "") != _mrp) return false;
+            if (_flag.Length > 0 && (x.C.Info?.Flag ?? "") != _flag) return false;
+            if (_colour.Length > 0 && x.M.Colour != _colour) return false;
+            if (_from.Length > 0 || _to.Length > 0)
+            {
+                var d = _dateOn == "delivery" ? x.M.Dd : CreatedOn(x.M);
+                if (d.Length < 10) return false;
+                if (_from.Length > 0 && string.CompareOrdinal(d[..10], _from) < 0) return false;
+                if (_to.Length > 0 && string.CompareOrdinal(d[..10], _to) > 0) return false;
+            }
             if (q.Length > 0)
             {
-                var hay = string.Join(" ", x.No, x.M.Ga, x.M.Colour, x.M.GaDesc, x.M.CreatedBy, x.M.CreatedById, x.M.PoNo, x.ToolDecision?.Decision,
-                                      x.ToolDecision?.DecisionId, x.C.Info?.McDesc, x.C.Info?.Desc).ToLowerInvariant();
+                var hay = string.Join(" ", x.No, x.M.Ga, x.M.Colour, x.M.GaDesc, x.M.CreatedBy, x.M.CreatedById, string.Join(" ", PoNos(x.M)), x.ToolDecision?.Decision,
+                                      x.ToolDecision?.DecisionId, x.ToolDecision?.PoNumber, x.C.Info?.McDesc, x.C.Info?.Desc, x.C.Info?.VendorCd, x.C.Info?.VendorName,
+                                      x.C.Info?.Brand, x.C.Info?.McCd).ToLowerInvariant();
                 if (!hay.Contains(q)) return false;
             }
             return true;
@@ -217,7 +242,14 @@ else
         _ => ""
     };
 
-    private void ClearFilters() { _tile = _q = _lv = _ch = _dh = _mon = _dec = _counted = ""; _mine = false; }
+    private void ClearFilters()
+    {
+        _tile = _q = _lv = _ch = _dh = _mon = _dec = _counted = _concept = _brand = _mc = _mrp = _flag = _colour = _from = _to = "";
+        _dateOn = "created";
+        _mine = false;
+    }
+
+    private static List<string> Distinct(IEnumerable<string?> v) => v.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
 
     private RenderFragment QueuesTab() => __builder =>
     {
@@ -230,7 +262,14 @@ else
         var dhs = all.Where(x => x.C.DhEmail.Length > 0).Select(x => x.C.DhEmail).Distinct().OrderBy(Who).ToList();
         var mons = all.Select(x => x.C.Mon).Where(m => m.Length > 0).Distinct().OrderBy(MonOrd).ToList();
         var mineN = all.Count(IsMine);
-        var anyF = _tile.Length + _lv.Length + _q.Length + _ch.Length + _dh.Length + _mon.Length + _counted.Length + _dec.Length > 0 || _mine;
+        var brands = Distinct(all.Select(x => x.C.Info?.Brand));
+        var mcs = Distinct(all.Select(x => x.C.Info?.McDesc));
+        var mrps = Distinct(all.Select(x => x.C.Info?.Mrp)).OrderBy(m => double.TryParse(m, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0).ToList();
+        var flags = Distinct(all.Select(x => x.C.Info?.Flag));
+        var colours = Distinct(all.Select(x => x.M.Colour));
+        var anyF = _tile.Length + _lv.Length + _q.Length + _ch.Length + _dh.Length + _mon.Length + _counted.Length + _dec.Length + _concept.Length + _brand.Length
+                   + _mc.Length + _mrp.Length + _flag.Length + _colour.Length + _from.Length + _to.Length > 0 || _mine;
+        var q0 = _q.Trim().ToLowerInvariant();
         <div class="mq-groups" data-testid="mq-tiles">
             @foreach (var g in TGroups)
             {
@@ -257,7 +296,7 @@ else
             }
         </div>
         <div class="mq-f">
-            <input placeholder="Search MRA No, article, colour, PO, buyer, decision…" style="min-width:250px;flex:1 1 250px" @bind="_q" @bind:event="oninput" data-testid="mq-q" />
+            <input placeholder="Search MRA No, article, colour, PO number, vendor, buyer…" style="min-width:250px;flex:1 1 250px" @bind="_q" @bind:event="oninput" data-testid="mq-q" />
             @if (mineN > 0)
             {
                 <button class="@(_mine ? "btn-pri" : "btn-sec") btn-sm" @onclick="() => _mine = !_mine">Waiting with me <b>@mineN</b></button>
@@ -267,19 +306,30 @@ else
             <select @bind="_mon"><option value="">All delivery months</option>@foreach (var m in mons) { <option value="@m">@MonL(m)</option> }</select>
             <select @bind="_lv"><option value="">All levels</option>@foreach (var l in MraNorm.LevelOrder) { <option value="@l">@l – @Lvl(l)</option> }</select>
             <select @bind="_counted"><option value="">Counted and not counted</option><option value="y">Counted only</option><option value="n">Not counted only</option></select>
+            <select @bind="_concept" data-testid="mq-concept"><option value="">All concepts</option><option>Single concept</option><option>Multi concept</option><option>Not in Article Master</option></select>
+            <select @bind="_brand" data-testid="mq-brand"><option value="">All brand types</option>@foreach (var b in brands) { <option>@b</option> }</select>
+            <select @bind="_mc" style="max-width:200px"><option value="">All MCs</option>@foreach (var b in mcs) { <option>@b</option> }</select>
+            <select @bind="_mrp"><option value="">All MRPs</option>@foreach (var b in mrps) { <option>@b</option> }</select>
+            <select @bind="_flag"><option value="">All flags</option>@foreach (var b in flags) { <option>@b</option> }</select>
+            <select @bind="_colour" data-testid="mq-colour"><option value="">All colours</option>@foreach (var b in colours) { <option>@b</option> }</select>
             <select @bind="_gb">@foreach (var (k, v) in GroupBy) { <option value="@k">@(k.Length > 0 ? "Group by: " : "")@v</option> }</select>
-            @if (anyF) { <button class="btn-sec btn-sm" @onclick="ClearFilters">✕ Clear filters</button> }
-            <button class="btn-pri btn-sm" style="margin-left:auto" @onclick="() => ExcelAsync(rows)">⬇ Excel (what is on screen)</button>
+            <span style="display:inline-flex;gap:6px;align-items:center" data-testid="mq-range">
+                <select @bind="_dateOn"><option value="created">MRA created on</option><option value="delivery">Delivery date</option></select>
+                <input type="date" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" data-testid="mq-from" /> to
+                <input type="date" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" data-testid="mq-to" />
+            </span>
+            @if (anyF) { <button class="btn-sec btn-sm" @onclick="ClearFilters" data-testid="mq-clear">✕ Clear filters</button> }
+            <button class="btn-pri btn-sm" style="margin-left:auto" @onclick="() => ExcelAsync(rows)" data-testid="mq-excel">⬇ Excel (filters@(_from.Length + _to.Length > 0 ? " + date range" : ""))</button>
         </div>
         <div class="card" style="padding:10px 12px">
             <div style="font-weight:700;margin-bottom:6px">MRAs <span class="mq-sub">(@rows.Count.ToString("N0")@(rows.Count > 600 ? ", first 600 shown – narrow with the filters" : "") · click Level / waiting with for the decision, working and history)</span></div>
             <div class="mq-wrap">
                 <table class="mq-tbl" data-testid="mq-table">
-                    <thead><tr><th>MRA No</th><th>Generic article</th><th>Colour</th><th>Delivery</th><th class="n">Qty</th><th>Level / waiting with ⓘ</th><th>Decision (tool)</th><th>Capacity</th><th>PO</th><th>Changed</th></tr></thead>
+                    <thead><tr><th>MRA No</th><th>Created on</th><th>Generic article</th><th>Colour</th><th>Brand type</th><th>MC Cd</th><th>MC Desc</th><th>MRP</th><th>Flag</th><th>Vendor Cd</th><th>Vendor Desc</th><th>Delivery</th><th class="n">Qty</th><th>Level / waiting with ⓘ</th><th>Decision (tool)</th><th>Capacity</th><th>PO</th><th>Changed</th></tr></thead>
                     <tbody>
                         @if (shown.Count == 0)
                         {
-                            <tr><td colspan="10" class="pf-empty">@(_s.Snapshot != null ? "No MRA matches the filters." : "No MRA file loaded yet.")</td></tr>
+                            <tr><td colspan="18" class="pf-empty">@(_s.Snapshot != null ? "No MRA matches the filters." : "No MRA file loaded yet.")</td></tr>
                         }
                         else if (_gb.Length > 0)
                         {
@@ -289,13 +339,13 @@ else
                             foreach (var g in ordered)
                             {
                                 var pcs = g.Sum(x => x.M.Qty); var cp = g.Where(x => x.C.Counted).Sum(x => x.M.Qty);
-                                <tr class="mq-grow"><td colspan="10">@g.Key <span>@g.Count() MRA@(g.Count() > 1 ? "s" : "") · @Nf(pcs) pcs@(cp > 0 ? " · " + Nf(cp) + " pcs counted" : "")</span></td></tr>
-                                foreach (var x in g) { @Row(x) }
+                                <tr class="mq-grow"><td colspan="18">@g.Key <span>@g.Count() MRA@(g.Count() > 1 ? "s" : "") · @Nf(pcs) pcs@(cp > 0 ? " · " + Nf(cp) + " pcs counted" : "")</span></td></tr>
+                                foreach (var x in g) { @Row(x, q0) }
                             }
                         }
                         else
                         {
-                            foreach (var x in shown) { @Row(x) }
+                            foreach (var x in shown) { @Row(x, q0) }
                         }
                     </tbody>
                 </table>
@@ -303,13 +353,22 @@ else
         </div>
     };
 
-    private RenderFragment Row(MraRowDto x) => __builder =>
+    private RenderFragment Row(MraRowDto x, string q) => __builder =>
     {
-        var m = x.M; var c = x.C; var td = x.ToolDecision;
+        var m = x.M; var c = x.C; var td = x.ToolDecision; var i = c.Info;
+        var poHit = q.Length > 0 ? PoNos(m).FirstOrDefault(p => p.Contains(q, StringComparison.OrdinalIgnoreCase)) : null;
         <tr class="cl" @onclick="() => OpenAsync(x)" data-testid="mq-row">
             <td><b>@x.No</b><div class="mq-sub">@(m.CreatedBy ?? m.CreatedById)@(m.Src == "live" ? " · live" : "")</div></td>
-            <td>@m.Ga<div class="mq-sub">@(c.Info?.Desc is { Length: > 0 } d ? d : m.GaDesc)</div></td>
+            <td style="white-space:nowrap">@MraCapacity.DayLabel(CreatedOn(m))</td>
+            <td>@m.Ga<div class="mq-sub">@(i?.Desc is { Length: > 0 } d ? d : m.GaDesc)</div></td>
             <td><b>@m.Colour</b></td>
+            <td>@(i?.Brand)<div class="mq-sub">@(i == null ? "not in Article Master" : c.Single ? "single concept" : "multi concept")</div></td>
+            <td style="font-family:var(--mono, monospace)">@(i?.McCd)</td>
+            <td>@(i?.McDesc)</td>
+            <td>@(i?.Mrp)</td>
+            <td>@(i?.Flag)</td>
+            <td style="font-family:var(--mono, monospace)">@(i?.VendorCd)</td>
+            <td>@(i?.VendorName)</td>
             <td style="white-space:nowrap">@MraCapacity.DayLabel(m.Dd)<div class="mq-sub">@MonL(c.Mon)</div></td>
             <td class="n">@Nf(m.Qty)</td>
             <td>
@@ -330,7 +389,9 @@ else
                 }
             </td>
             <td style="max-width:240px"><span class="mq-c @(c.Counted ? "y" : c.SetAside || c.DdPassed ? "w" : "n")">@(c.Counted ? "Counted" : "Not counted")</span><div class="mq-sub">@c.Why</div></td>
-            <td>@if (!string.IsNullOrEmpty(m.PoNo)) { <span>@m.PoNo</span><div class="mq-sub">@PoStatusText(m.PoStatus)@(m.PoSrc == "live" ? " · live" : "")</div> } else { <span class="mq-sub">—</span> }</td>
+            <td>@if (poHit != null && poHit != m.PoNo) { <b>@poHit</b><div class="mq-sub">found by PO search</div> }
+                else if (!string.IsNullOrEmpty(m.PoNo)) { <span>@m.PoNo</span><div class="mq-sub">@PoStatusText(m.PoStatus)@(m.PoSrc == "live" ? " · live" : "")@(poHit != null ? " · found by PO search" : "")</div> }
+                else { <span class="mq-sub">—</span> }</td>
             <td class="mq-sub">@(m.ChangedAt != null ? Time(m.ChangedAt) : "morning file")@if (!string.IsNullOrEmpty(m.ActionBy)) { <div>by @m.ActionBy</div> }</td>
         </tr>
     };
@@ -464,18 +525,20 @@ else
     {
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("MRAs");
-        string[] head = { "MRA No", "Generic Article", "Description", "Colour", "Delivery date", "Delivery month", "Qty", "Level", "Level description", "Waiting with",
+        string[] head = { "MRA No", "Created on", "Generic Article", "Description", "Colour", "Brand Type", "MC Cd", "MC Desc", "MRP", "Flag", "Vendor Cd", "Vendor Desc",
+                          "Concept", "Delivery date", "Delivery month", "Qty", "Level", "Level description", "Waiting with",
                           "Owner", "Counted", "Why", "Decision (tool)", "Decision reason", "Decision ID", "Max Permissible at decision", "Verdict page", "PO", "PO status",
-                          "Brand", "MC", "MRP", "Flag", "Division Head", "Category Head", "Created by", "Source", "Changed" };
+                          "All POs", "Division Head", "Category Head", "Created by", "Source", "Changed" };
         for (var i = 0; i < head.Length; i++) { ws.Cell(1, i + 1).Value = head[i]; ws.Cell(1, i + 1).Style.Font.Bold = true; }
         var r = 2;
         foreach (var x in rows)
         {
             var m = x.M; var c = x.C;
-            object?[] v = { x.No, m.Ga, c.Info?.Desc ?? m.GaDesc, m.Colour, m.Dd, MonL(c.Mon), m.Qty, m.Level, Lvl(m.Level), c.Queue, c.Owner, c.Counted ? "Yes" : "No", c.Why,
+            object?[] v = { x.No, CreatedOn(m), m.Ga, c.Info?.Desc ?? m.GaDesc, m.Colour, c.Info?.Brand, c.Info?.McCd, c.Info?.McDesc, c.Info?.Mrp, c.Info?.Flag,
+                            c.Info?.VendorCd, c.Info?.VendorName, Concept(c), m.Dd, MonL(c.Mon), m.Qty, m.Level, Lvl(m.Level), c.Queue, c.Owner, c.Counted ? "Yes" : "No", c.Why,
                             x.ToolDecision?.Decision, x.ToolDecision?.Reason, x.ToolDecision?.DecisionId,
-                            x.ToolDecision?.MaxPermissible, x.ToolDecision?.ViewUrl, m.PoNo, PoStatusText(m.PoStatus),
-                            c.Info?.Brand, c.Info?.McCd, c.Info?.Mrp, c.Info?.Flag, Who(c.DhEmail), Who(c.ChEmail), m.CreatedBy ?? m.CreatedById,
+                            x.ToolDecision?.MaxPermissible, x.ToolDecision?.ViewUrl, m.PoNo, PoStatusText(m.PoStatus), string.Join(", ", PoNos(m)),
+                            Who(c.DhEmail), Who(c.ChEmail), m.CreatedBy ?? m.CreatedById,
                             m.Src == "live" ? "live" : "morning file", m.ChangedAt?.ToString("yyyy-MM-dd HH:mm") };
             for (var i = 0; i < v.Length; i++) ws.Cell(r, i + 1).Value = XLCellValue.FromObject(v[i]);
             r++;
@@ -486,7 +549,9 @@ else
         wb.SaveAs(ms);
         await Files.SaveAsync(new Domain.Entities.Response.ApiFileResponse
         {
-            FileName = "MRA_Queues_" + (_s?.Today ?? "") + ".xlsx", ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileBytes = ms.ToArray()
+            FileName = "MRA_Queues_" + (_from.Length + _to.Length > 0
+                ? (_dateOn == "delivery" ? "delivery_" : "created_") + (_from.Length > 0 ? _from : "start") + "_to_" + (_to.Length > 0 ? _to : "end")
+                : _s?.Today ?? "") + ".xlsx", ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", FileBytes = ms.ToArray()
         });
     }
 }

@@ -95,6 +95,39 @@ namespace POGovernance.Tests.Sap
         }
         public Task<SapDecisionListResponse> ListDecisionsAsync(SapDecisionListReq req, int tzOffsetMinutes, CancellationToken ct = default) =>
             Task.FromResult(new SapDecisionListResponse { Items = Decisions.Select(d => d.Row).Reverse().ToList(), Total = Decisions.Count });
+        public Task<List<SapDecisionItemView>> ListDecisionItemsAsync(string? from, string? to, string? mode, string? status, bool includeTests, int max,
+                                                                      int tzOffsetMinutes, CancellationToken ct = default)
+        {
+            lock (_gate)
+            {
+                string Day(DateTimeOffset t) => t.ToOffset(TimeSpan.FromMinutes(tzOffsetMinutes)).ToString("yyyy-MM-dd");
+                var res = new List<SapDecisionItemView>();
+                foreach (var (r, items) in Decisions.AsEnumerable().Reverse())
+                {
+                    var day = Day(r.DecidedAt);
+                    if (from != null && string.CompareOrdinal(day, from) < 0 || to != null && string.CompareOrdinal(day, to) > 0) continue;
+                    if (!includeTests && r.IsTest) continue;
+                    if (!string.IsNullOrEmpty(mode) && r.Mode != mode.ToUpperInvariant()) continue;
+                    if (status == "ok" && r.HttpStatus != 200 || status == "error" && r.HttpStatus == 200) continue;
+                    var doc = Documents.FirstOrDefault(d => d.DecisionLogId == r.Id && d.IsCurrent)?.DocumentNo;
+                    SapDecisionItemView Head() => new()
+                    {
+                        LogId = r.Id, DecisionId = r.DecisionId, RequestId = r.RequestId, PoNumber = r.PoNumber, BuyerUser = r.BuyerUser, Mode = r.Mode,
+                        RouteTo = r.RouteTo, OverallVerdict = r.OverallVerdict, HttpStatus = r.HttpStatus, ErrorCode = r.ErrorCode, TechUser = r.TechUser,
+                        ClientIp = r.ClientIp, IsTest = r.IsTest, DecidedAt = r.DecidedAt, ItemCount = r.ItemCount, DocumentNo = doc
+                    };
+                    if (items.Count == 0) { res.Add(Head()); continue; }
+                    foreach (var i in items.OrderBy(i => i.PoItem))
+                    {
+                        var v = Head();
+                        v.PoItem = i.PoItem; v.GenericArticle = i.GenericArticle; v.Gm = i.Gm; v.Colour = i.Colour; v.ColourSent = i.ColourSent;
+                        v.DeliveryMonth = i.DeliveryMonth; v.OrderQty = i.OrderQty; v.Verdict = i.Verdict; v.Engine = i.Engine; v.EngineDecision = i.EngineDecision;
+                        res.Add(v);
+                    }
+                }
+                return Task.FromResult(res.Take(max).ToList());
+            }
+        }
         public Task<SapDecisionDetailResponse> GetDecisionAsync(long id, CancellationToken ct = default)
         {
             var d = Decisions.FirstOrDefault(x => x.Row.Id == id);

@@ -1,0 +1,175 @@
+@* SAP Interface › Analytics (admin, Dec 2026): how many options were allowed, blocked, put on hold or sent for exception —
+   by Brand Type › Division or by owner (buyer, Division Head, Category Head from the SCR mapping). Each option (generic
+   article + colour) is counted once, on its latest decision in the range. A number opens those decisions in the Decisions tab.
+   API: PO_SAP_ANALYTICS. *@
+@using Domain.Entities.Sap
+@using DecisionEngine.Common
+@inject FileDownloadService Files
+
+<div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end" data-testid="sn-filters">
+    <div><div class="pf-lbl">From</div><input type="date" class="pf-in" value="@_q.From" @onchange="e => _q.From = e.Value?.ToString()" data-testid="sn-from" /></div>
+    <div><div class="pf-lbl">To</div><input type="date" class="pf-in" value="@_q.To" @onchange="e => _q.To = e.Value?.ToString()" /></div>
+    <div>
+        <div class="pf-lbl">Concept</div>
+        <div class="pf-in" style="display:flex;gap:12px;align-items:center;background:#F0FDF4">
+            @foreach (var (k, l) in Concepts)
+            {
+                <label style="cursor:pointer"><input type="radio" name="sn-concept" checked="@(_q.Concept == k)" @onchange="() => _q.Concept = k" /> @l</label>
+            }
+        </div>
+    </div>
+    <div>
+        <div class="pf-lbl">View by</div>
+        <div class="pf-in" style="display:flex;gap:12px;align-items:center;background:#F0FDF4">
+            @foreach (var (k, l) in Views)
+            {
+                <label style="cursor:pointer"><input type="radio" name="sn-view" checked="@(_q.ViewBy == k)" @onchange="() => _q.ViewBy = k" data-testid="sn-view-@k" /> @l</label>
+            }
+        </div>
+    </div>
+    <button class="btn-pri" disabled="@_busy" @onclick="LoadAsync" data-testid="sn-show">@(_busy ? "Counting…" : "Show")</button>
+    <button class="btn-pri" style="background:#1A4FAF" @onclick="ExcelAsync" data-testid="sn-excel">⬇ Excel</button>
+</div>
+
+@if (_err != null)
+{
+    <div class="card pf-err">@_err</div>
+}
+@if (_r == null)
+{
+    <div class="pf-empty">@(_busy ? "Counting…" : "Choose the range and press Show.")</div>
+}
+else
+{
+    var t = _r.Total;
+    @if (!_r.ArticleMasterLoaded)
+    {
+        <div class="pf-note">No Article Master is loaded: every option counts under “(not in Article Master)”. Upload it on Data Setup.</div>
+    }
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px" data-testid="sn-tiles">
+        <div class="card" style="padding:10px 14px"><div class="pf-lbl">Options decided</div><button class="sn-num" style="font-size:24px;color:var(--ink)" @onclick='() => Drill("", "")'>@N(t.Options)</button><div class="pf-small pf-muted">article + colour, latest decision</div></div>
+        @Tile("Allow", "Allow", t.Allow, t.Options, "#00873E")
+        @Tile("Block", "Block", t.Block, t.Options, "#B91C1C")
+        @Tile("Hold", "Hold", t.Hold, t.Options, "#B45309")
+        @Tile("Exception – B&M Head", "Exception", t.Exception, t.Options, "#C2410C")
+    </div>
+    <div class="card pf-tbl-card">
+        <div class="pf-tbl-wrap" style="max-height:64vh">
+            <table class="sum-tbl" data-testid="sn-table">
+                <thead>
+                    <tr><th>@ViewLabel</th><th class="r">Options</th><th class="r">Allow</th><th class="r">Block</th><th class="r">Hold</th><th class="r">Exception</th><th class="r">Not allowed %</th><th style="min-width:200px">Mix</th></tr>
+                </thead>
+                <tbody>
+                    @if (_r.Rows.Count == 0)
+                    {
+                        <tr><td colspan="8" class="pf-empty">No decision in this range.</td></tr>
+                    }
+                    @foreach (var r in _r.Rows)
+                    {
+                        <tr data-testid="sn-row">
+                            <td style="font-weight:700">@r.Label</td>
+                            <td class="r"><button class="sn-num" @onclick='() => Drill(r.Key, "")'>@N(r.Options)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#00873E" @onclick='() => Drill(r.Key, "Allow")'>@N(r.Allow)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#B91C1C" @onclick='() => Drill(r.Key, "Block")'>@N(r.Block)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#B45309" @onclick='() => Drill(r.Key, "Hold")'>@N(r.Hold)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#C2410C" @onclick='() => Drill(r.Key, "Exception")'>@N(r.Exception)</button></td>
+                            <td class="r"><button class="sn-num" style="font-weight:800" @onclick='() => Drill(r.Key, "NotAllowed")'>@Pct(r.NotAllowedPct)</button></td>
+                            <td>@Mix(r)</td>
+                        </tr>
+                    }
+                    <tr style="background:#F4F6FA;font-weight:800" data-testid="sn-total">
+                        <td>Total</td><td class="r">@N(t.Options)</td><td class="r">@N(t.Allow)</td><td class="r">@N(t.Block)</td><td class="r">@N(t.Hold)</td><td class="r">@N(t.Exception)</td><td class="r">@Pct(t.NotAllowedPct)</td><td></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="pf-note" style="margin-top:10px">
+        Each option (generic article + colour) is counted once, on its latest decision in the period. Allow = ALLOW; Block = BLOCK; Exception = Exception – B&amp;M Head;
+        Hold = every other not-allowed verdict (HOLD, REDUCE above Max Permissible, WATCH = Watch List). “Not allowed %” = Block + Hold + Exception ÷ Options.
+        Owners come from the SCR mapping (Brand Type + MC + MRP); group from the Article Master. Click a number to see those decisions in the Decisions tab.
+    </div>
+}
+
+<style>
+    .sn-num { background: none; border: none; padding: 0; font: inherit; font-family: var(--mono, monospace); color: inherit; cursor: pointer; text-decoration: underline dotted; }
+    .sn-num:hover { color: var(--vmm-pink, #E6007E); }
+    .sum-tbl td.r, .sum-tbl th.r { text-align: right; }
+    .sn-mix { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #F3F4F6; }
+</style>
+
+@code {
+    [Parameter] public EventCallback<SapDecisionItemsReq> OnDrill { get; set; }
+
+    private static readonly TimeSpan Ist = TimeSpan.FromMinutes(330);
+    private static readonly (string K, string L)[] Concepts = { ("all", "All"), ("Single", "Single"), ("Multi", "Multi"), ("New article", "New article") };
+    private static readonly (string K, string L)[] Views = { ("brand", "Brand › Division"), ("buyer", "Buyer"), ("dh", "Division Head"), ("ch", "Category Head") };
+    private SapAnalyticsReq _q = new() { Concept = "all", ViewBy = "brand" };
+    private SapAnalyticsResponse? _r;
+    private bool _busy;
+    private string? _err;
+
+    private string ViewLabel => (_r?.ViewBy ?? "brand") switch { "buyer" => "Buyer", "dh" => "Division Head", "ch" => "Category Head", _ => "Brand Type › Division" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateTimeOffset.UtcNow.ToOffset(Ist);
+        _q.From = today.AddDays(-30).ToString("yyyy-MM-dd");
+        _q.To = today.ToString("yyyy-MM-dd");
+        await LoadAsync();
+    }
+
+    private static string N(int v) => Js.Fmt(v);
+    private static string Pct(double v) => v.ToString("0.#") + "%";
+    private static string Share(int v, int of) => of == 0 ? "0%" : Math.Round(v * 100.0 / of) + "%";
+
+    private RenderFragment Tile(string label, string cat, int v, int of, string colour) => __builder =>
+    {
+        <div class="card" style="padding:10px 14px">
+            <div class="pf-lbl">@label</div>
+            <button class="sn-num" style="font-size:24px;color:@colour;font-weight:800" @onclick='() => Drill("", cat)'>@N(v)</button>
+            <span class="pf-small pf-muted" style="margin-left:6px">@Share(v, of)</span>
+        </div>
+    };
+
+    private RenderFragment Mix(SapAnalyticsRow r) => __builder =>
+    {
+        if (r.Options == 0) return;
+        double W(int v) => v * 100.0 / r.Options;
+        <div class="sn-mix" title="Allow @r.Allow · Block @r.Block · Hold @r.Hold · Exception @r.Exception">
+            <div style="width:@(W(r.Allow).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#22C55E"></div>
+            <div style="width:@(W(r.Block).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#EF4444"></div>
+            <div style="width:@(W(r.Hold).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#F59E0B"></div>
+            <div style="width:@(W(r.Exception).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#F97316"></div>
+        </div>
+    };
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _err = null;
+        try
+        {
+            var res = await ApiMasterService.SapAnalyticsAsync(_q);
+            if (res.IsSuccess && res.Data != null) _r = res.Data;
+            else _err = res.responseMessage ?? "Error";
+        }
+        finally { _busy = false; }
+    }
+
+    private Task Drill(string key, string category) => OnDrill.InvokeAsync(new SapDecisionItemsReq
+    {
+        From = _q.From, To = _q.To, Status = "ok", Max = 5000, LatestPerOption = true, ViewBy = _r?.ViewBy ?? _q.ViewBy,
+        ViewKey = key.Length > 0 ? key : null, Category = category.Length > 0 ? category : null,
+        Concept = _q.Concept is null or "all" ? null : _q.Concept
+    });
+
+    private async Task ExcelAsync()
+    {
+        if (_r == null) { _err = "Nothing to export"; return; }
+        string[] head = { ViewLabel, "Options", "Allow", "Block", "Hold", "Exception", "Not allowed %" };
+        var rows = _r.Rows.Append(_r.Total).Select(r => new object?[] { r.Label, r.Options, r.Allow, r.Block, r.Hold, r.Exception, r.NotAllowedPct });
+        var concept = _q.Concept is null or "all" ? "all" : _q.Concept.Replace(' ', '-');
+        await Files.SaveAsync(XlsxSheet.Build("SAP_Analytics_" + (_r.ViewBy) + "_" + concept + "_" + _q.From + "_to_" + _q.To + ".xlsx", "Analytics", head, rows));
+    }
+}

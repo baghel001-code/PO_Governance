@@ -13,6 +13,9 @@ namespace DecisionEngine.Mra
         public string Mrp { get; set; } = "";
         public string Flag { get; set; } = "";
         public string Desc { get; set; } = "";
+        /// <summary>Vendor code ("Vendor") and name ("VENDOR NAME") of the Article Master (Dec 2026: MRA Queues, SAP Interface).</summary>
+        public string VendorCd { get; set; } = "";
+        public string VendorName { get; set; } = "";
     }
 
     /// <summary>Where an MRA is and whether it takes capacity (app/mra.js classify).</summary>
@@ -163,11 +166,20 @@ namespace DecisionEngine.Mra
                     Brand = r.Col("Brand Type", "BRAND TYPE", "brand type"), Div = r.Col("Division", "DIV", "division", "div"),
                     McCd = r.Col("MC CD", "MC_CD", "mc cd", "MC Code"), McDesc = r.Col("MC DES", "MC DESC", "MC Desc", "mc desc", "MC Description", "MC Name"),
                     Mrp = r.Col("MRP", "mrp", "MRP value", "MRP Value"), Flag = r.Col("Flag (BOGO/NON-BOGO)", "BOGO/NON-BOGO", "Flag", "flag", "Article Type", "Bogo/Non-Bogo"),
-                    Desc = r.Col("ART DESC", "Art Desc", "art desc", "Article Description")
+                    Desc = r.Col("ART DESC", "Art Desc", "art desc", "Article Description"),
+                    VendorCd = r.Col("Vendor", "VENDOR", "vendor", "Vendor Cd", "VENDOR CD", "Vendor Code", "VENDOR CODE", "Vendor No"),
+                    VendorName = r.Col("VENDOR NAME", "Vendor Name", "vendor name", "Vendor Desc", "VENDOR DESC")
                 };
             }
             return out_;
         });
+
+        /// <summary>The Article Master by Generic Article (last 10 digits, MraNorm.Ga), first row wins — cached per data version.</summary>
+        public static IReadOnlyDictionary<string, MraArticleInfo> ArticleMap(EngineData data) => AmMap(data);
+
+        /// <summary>SCR owners (Level 1 buyer, Level 2 buyer = Division Head, Category Head; lower-case emails) of a group, "" when unmapped.</summary>
+        public static (string L1, string L2, string Ch) ScrOwners(EngineData data, MraArticleInfo i) =>
+            ScrMap(data).TryGetValue(string.Join("|", Nk(i.Brand), Nk(i.McCd), Nk(i.Mrp)), out var o) ? o : ("", "", "");
 
         /// <summary>Article Master info of a Generic Article (10 digits), or null when it is not in the Article Master.</summary>
         public MraArticleInfo? Article(string ga) => _am.TryGetValue(MraNorm.Ga(ga), out var i) ? i : null;

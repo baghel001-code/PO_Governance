@@ -21,6 +21,15 @@ namespace Admin.Services.Platform
         public static Task<ApiDataResponse<SapDecisionListResponse>> SapDecisionsAsync(this IAPICall api, SapDecisionListReq req) =>
             Call<SapDecisionListResponse, SapDecisionListReq>(api, AllApiNames.PO_SAP_DECISION_LIST, req);
 
+        public static Task<ApiDataResponse<SapDecisionItemsResponse>> SapDecisionItemsAsync(this IAPICall api, SapDecisionItemsReq req) =>
+            Call<SapDecisionItemsResponse, SapDecisionItemsReq>(api, AllApiNames.PO_SAP_DECISION_ITEMS, req);
+
+        public static Task<ApiDataResponse<SapAuditResponse>> SapAuditAsync(this IAPICall api, SapAuditReq req) =>
+            Call<SapAuditResponse, SapAuditReq>(api, AllApiNames.PO_SAP_AUDIT, req);
+
+        public static Task<ApiDataResponse<SapAnalyticsResponse>> SapAnalyticsAsync(this IAPICall api, SapAnalyticsReq req) =>
+            Call<SapAnalyticsResponse, SapAnalyticsReq>(api, AllApiNames.PO_SAP_ANALYTICS, req);
+
         public static Task<ApiDataResponse<SapDecisionDetailResponse>> SapDecisionAsync(this IAPICall api, long id) =>
             Call<SapDecisionDetailResponse, SapDecisionGetReq>(api, AllApiNames.PO_SAP_DECISION_GET, new SapDecisionGetReq { Id = id });
 

@@ -480,6 +480,15 @@ the **single concept** Max Permissible, like a released PO (multi concept MRAs a
    the tool links its own saved `/decisions` check **only by the MRA number** SAP stored with `/documents`
    (`document_no`). No such document → **Not found**. **By colour** shows what the MRAs take per colour and month; **Today's
    changes** shows each live change and its effect on Max Permissible.
+
+   **Columns, filters and date range (Dec 2026):** the table and the Excel also show **Created on**, **Colour**, **Brand
+   type**, **MC Cd**, **MC Desc**, **MRP**, **Flag**, **Vendor Cd** and **Vendor Desc** (group and vendor from the Article
+   Master by generic article). Extra filters: **Concept** (single concept / multi concept / not in Article Master),
+   **Brand type**, **MC**, **MRP**, **Flag**, **Colour**. The search box also finds an MRA by **PO number** (the PO cell
+   then says *found by PO search*) and by **vendor code or name**. **Date range:** choose **MRA created on** or
+   **Delivery date** and a From / To (both days included). The table and **⬇ Excel** follow the range together with the
+   other filters; **✕ Clear filters** clears it too; the Excel file name carries the range
+   (`MRA_Queues_created_2026-11-20_to_2026-11-30.xlsx`).
 4. On the **New PO request** card, the box **"Open MRAs from SAP counted in this colour"** lists the MRAs added to the
    released POs; the single concept Recommendation column is **Open MRA + approved today**.
 
@@ -550,12 +559,37 @@ User menu → **🔌 SAP Interface** — the automatic PO check SAP calls when a
 | Tab | What you do there |
 |---|---|
 | **📡 Overview** | Is the interface ON; rules version; API environment and **verdict links** address; allowed IPs; today's decisions and NOT_CHECKED answers; verdict counts; response times; event feed lag and parked events |
-| **⚖️ Decisions** | Every SAP check: filter by date, PO / request ID, verdict, mode, answer; open one to see its items, reasons, the request and response JSON, the **final document (MRN)** and **🔗 Open verdict page ↗** |
+| **⚖️ Decisions** | Every SAP check, **one row per article + colour** (a PO with 3 items shows 3 rows) with that item's qty and verdict, and the **Generic article, Colour, Brand type, MC Cd, MC Desc, MRP, Flag, Vendor Cd, Vendor name** (from the Article Master by article code). Filter by date, verdict (incl. **Exception – B&M Head**), mode, answer; the search box finds a PO, request ID, MRA number, **article** or **vendor** (several values: separate them with commas); **⬇ Excel** = what is on screen. Open a decision to see its items, reasons, the request and response JSON, the **final document (MRN)** and **🔗 Open verdict page ↗** |
 | **📄 PO documents** | Checked POs **with** a final SAP document (PO generated), **without**, or all; filters; **⬇ Excel**; a row opens the decision |
 | **📨 Events** | PO / goods-receipt / return events SAP sent: type, status (parked = rejected with reason), order, lag |
 | **🔑 Technical users** | The SAP system logins (one per SAP system, e.g. `sap_ecq`, `sap_ecp`): **+ Add technical user** (password ≥ 24 characters, or leave empty to generate one — **shown once**), Reset password, Disable / Enable, Unlock |
 | **🏷 Reason codes** | Exception reasons SAP shows to approvers (code ≤ 4, text ≤ 60 characters): add, activate, deactivate; read-only list of verdict reason codes |
 | **🧪 Test decision** | **Load sample**, edit, **Run test decision** — runs through the real rules, logged as a test (`TEST-` request ID) |
+| **🕵 Audit** | Blocked options raised again under a **new article code** (see below) |
+| **📊 Analytics** | How many options were allowed, blocked, put on hold or sent for exception (see below) |
+
+**🕵 Audit — blocked options raised again under a new article code (report only).** When a multi concept option gets
+**Block** or **Exception – B&M Head**, a new generic article with the same attributes could be created and raised again;
+the tool treats it as a new article and allows it. The Audit tab takes every multi concept item with verdict Block or
+Exception in the range, builds its key from the Article Master, and looks for a **later** item within the **look-ahead**
+(default 90 days) with the **same key but a different generic article** that was **allowed** (including *Allow – new
+article*), and for **MRAs** of such a new article created in the same window (MRA file + SAP's live changes).
+
+- **Match on:** **a) Same vendor** = Brand type + MC + MRP + Flag + Colour + Vendor; **b) Any vendor** = without the
+  vendor.
+- Each pair side by side: the first decision (date, Decision ID, generic article, colour, group, vendor, verdict, buyer)
+  ➜ the later one (date, Decision ID, new generic article, colour, verdict, MRA / PO number, qty) and the **days**
+  between. A later side without a Decision ID is an MRA the tool never checked.
+- Tiles: pairs found, qty allowed on the new codes, buyers involved, median days. Filters: date range of the first
+  decision, look-ahead, match, first verdict, buyer, vendor, brand type, division, MC. **⬇ Excel**. Nothing is changed.
+
+**📊 Analytics — decision counts.** Date range, **Concept** (All / Single / Multi / New article) and **View by**
+(Brand › Division, Buyer, Division Head, Category Head — the owners from the SCR mapping). Tiles: options decided,
+Allow, Block, Hold, Exception – B&M Head (count and %). One table for the chosen view: Options, Allow, Block, Hold,
+Exception, **Not allowed %** (= Block + Hold + Exception ÷ Options) and a total row. Each option (generic article +
+colour) counts **once, on its latest decision** in the period. *Hold* covers every other not-allowed verdict (HOLD,
+REDUCE above Max Permissible, WATCH = Watch List). **Click a number** to see those decisions in the Decisions tab;
+**⬇ Excel** = what is on screen.
 
 ### SAP Feed (🔌 SAP Feed tab)
 

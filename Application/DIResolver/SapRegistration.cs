@@ -19,6 +19,7 @@ namespace Application.DIResolver
             services.AddSingleton<ISapAuthService, SapAuthService>();
             services.AddSingleton<ISapUtilityService, SapUtilityService>();
             services.AddSingleton<ISapAdminService, SapAdminService>();
+            services.AddSingleton<ISapInsightsService, SapInsightsService>();   // Decisions item by item, Audit, Analytics (Dec 2026)
             services.AddSingleton<ISapDocumentService, SapDocumentService>();
             services.AddSingleton<ISapVerdictViewService, SapVerdictViewService>();
             services.AddSingleton<IMraCapacitySource, MraCapacitySource>(); // replayed MRA position for the engines (cached per stamp)

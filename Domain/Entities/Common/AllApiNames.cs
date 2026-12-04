@@ -191,6 +191,12 @@ namespace Domain.Entities.Common
         public static string PO_SAP_OVERVIEW { get; set; } = nameof(PO_SAP_OVERVIEW);
         /// <summary>SAP decision log (filters) — api/v1/SapDecisionList (POST).</summary>
         public static string PO_SAP_DECISION_LIST { get; set; } = nameof(PO_SAP_DECISION_LIST);
+        /// <summary>SAP decisions item by item with group and vendor (Dec 2026) — api/v1/SapDecisionItems (POST).</summary>
+        public static string PO_SAP_DECISION_ITEMS { get; set; } = nameof(PO_SAP_DECISION_ITEMS);
+        /// <summary>SAP Audit: blocked options raised again under a new article code (Dec 2026) — api/v1/SapAudit (POST).</summary>
+        public static string PO_SAP_AUDIT { get; set; } = nameof(PO_SAP_AUDIT);
+        /// <summary>SAP Analytics: decision counts by brand / division / owner (Dec 2026) — api/v1/SapAnalytics (POST).</summary>
+        public static string PO_SAP_ANALYTICS { get; set; } = nameof(PO_SAP_ANALYTICS);
         /// <summary>One SAP decision with items and JSON — api/v1/SapDecisionGet (POST).</summary>
         public static string PO_SAP_DECISION_GET { get; set; } = nameof(PO_SAP_DECISION_GET);
         /// <summary>SAP events (filters, lag) — api/v1/SapEventList (POST).</summary>

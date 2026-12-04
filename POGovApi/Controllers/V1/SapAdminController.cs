@@ -15,10 +15,36 @@ namespace POGovApi.Controllers.V1
         private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
         private readonly ISapAdminService _sap;
+        private readonly ISapInsightsService _insights;
 
-        public SapAdminController(ISapAdminService sap)
+        public SapAdminController(ISapAdminService sap, ISapInsightsService insights)
         {
             _sap = sap;
+            _insights = insights;
+        }
+
+        /// <summary>Decisions item by item (article · colour) with the Article Master group and vendor; search by article / vendor too.</summary>
+        [HttpPost]
+        public async Task<ActionResult<ApiDataResponse<SapDecisionItemsResponse>>> SapDecisionItems(SapDecisionItemsReq req, CancellationToken ct)
+        {
+            RequireAdmin();
+            return Success(await _insights.DecisionItemsAsync(req, ct));
+        }
+
+        /// <summary>Audit: multi concept Block / Exception options raised again under a new generic article with the same group + colour (+ vendor).</summary>
+        [HttpPost]
+        public async Task<ActionResult<ApiDataResponse<SapAuditResponse>>> SapAudit(SapAuditReq req, CancellationToken ct)
+        {
+            RequireAdmin();
+            return Success(await _insights.AuditAsync(req, ct));
+        }
+
+        /// <summary>Analytics: each option once on its latest decision, counted by Brand › Division, buyer, Division Head or Category Head.</summary>
+        [HttpPost]
+        public async Task<ActionResult<ApiDataResponse<SapAnalyticsResponse>>> SapAnalytics(SapAnalyticsReq req, CancellationToken ct)
+        {
+            RequireAdmin();
+            return Success(await _insights.AnalyticsAsync(req, ct));
         }
 
         /// <summary>Settings in force, event-feed status (lag, parked, not applied) and decision counts / latency.</summary>

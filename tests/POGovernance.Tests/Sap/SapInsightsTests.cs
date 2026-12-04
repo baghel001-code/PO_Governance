@@ -82,8 +82,8 @@ namespace POGovernance.Tests.Sap
         [InlineData("ALLOW", "Allow", "Allow")]
         [InlineData("BLOCK", "Block", "Block")]
         [InlineData("HOLD", "Hold — Don't Raise", "Hold")]
-        [InlineData("REDUCE", "Hold — Don't Raise", "Hold")]
-        [InlineData("WATCH", "Watch List", "Hold")]
+        [InlineData("REDUCE", "Hold — Don't Raise", "Reduce")]
+        [InlineData("WATCH", "Watch List", "Watch List")]
         [InlineData("HOLD", "Exception — B&M Head", "Exception")]
         [InlineData(null, "", "")]
         public void The_category_follows_the_verdict_and_the_exception(string? verdict, string decision, string category) =>
@@ -175,22 +175,26 @@ namespace POGovernance.Tests.Sap
                 Item("2026-11-20", "1121102505", "RST", "ALLOW", time: "09:00"),        // latest of RST → Allow
                 Item("2026-11-20", "1121102505", "NVY", "HOLD", decision: DecisionEngine.Model.Decisions.Exception),
                 Item("2026-11-20", "1121104981", "BLK", "REDUCE", engine: "B"),
+                Item("2026-11-20", "1121104981", "WHT", "HOLD", engine: "B"),
                 Item("2026-11-21", "1130152341", "LGN", "BLOCK"),
                 Item("2026-11-21", "9999999999", "RED", "ALLOW", engine: "NEW"));
             var res = SapInsights.Analytics(items, new SapAnalyticsReq());
-            Assert.Equal((5, 2, 1, 1, 1, 60.0), (res.Total.Options, res.Total.Allow, res.Total.Block, res.Total.Hold, res.Total.Exception, res.Total.NotAllowedPct));
+            // Reduce and Watch List keep their own columns; Not allowed % = Block + Hold + Exception ÷ Options = 3 / 6
+            Assert.Equal((6, 2, 1, 0, 1, 1, 1), (res.Total.Options, res.Total.Allow, res.Total.Reduce, res.Total.Watch, res.Total.Block, res.Total.Hold, res.Total.Exception));
+            Assert.Equal(50.0, res.Total.NotAllowedPct);
             var lw = res.Rows.Single(r => r.Label == "NON-PL › LADIES WESTERN");
-            Assert.Equal((3, 1, 0, 1, 1), (lw.Options, lw.Allow, lw.Block, lw.Hold, lw.Exception));
+            Assert.Equal((4, 1, 1, 0, 1, 1), (lw.Options, lw.Allow, lw.Reduce, lw.Block, lw.Hold, lw.Exception));
             Assert.Contains(res.Rows, r => r.Label == SapInsights.NotInAm && r.Options == 1);
 
             var multi = SapInsights.Analytics(items, new SapAnalyticsReq { Concept = "Multi" });
             Assert.Equal(3, multi.Total.Options);
             var buyers = SapInsights.Analytics(items, new SapAnalyticsReq { ViewBy = "buyer" });
-            Assert.Equal(3, buyers.Rows.Single(r => r.Label == "Sukrti Arya").Options);
+            Assert.Equal(4, buyers.Rows.Single(r => r.Label == "Sukrti Arya").Options);
 
             // a number of the table opens exactly those decisions in the Decisions tab
             var drill = SapInsights.Filter(items, new SapDecisionItemsReq { LatestPerOption = true, ViewBy = "brand", ViewKey = "NON-PL › LADIES WESTERN", Category = "NotAllowed" });
-            Assert.Equal(new[] { "1121102505|NVY", "1121104981|BLK" }, drill.Select(SapInsights.OptionKey).OrderBy(k => k));
+            Assert.Equal(new[] { "1121102505|NVY", "1121104981|WHT" }, drill.Select(SapInsights.OptionKey).OrderBy(k => k));   // not the Reduce
+            Assert.Equal(new[] { "1121104981|BLK" }, SapInsights.Filter(items, new SapDecisionItemsReq { LatestPerOption = true, Category = "Reduce" }).Select(SapInsights.OptionKey));
         }
     }
 }

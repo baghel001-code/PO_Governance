@@ -18,13 +18,14 @@ namespace Application.Services.V1.Sap
     ///       group + colour (+ vendor) and allowed, or raised as an MRA, within the look-ahead;</item>
     /// <item><see cref="Analytics"/>: each option (generic article + colour) once, on its latest decision in the range.</item>
     /// </list>
-    /// Category of an item: Allow = ALLOW; Block = BLOCK; Exception = the tool's "Exception — B&amp;M Head" (SAP HOLD
-    /// PEER_EXCEPTION); Hold = every other not-allowed verdict (HOLD, REDUCE = above Max Permissible, WATCH = Watch List).
+    /// Category of an item: Allow = ALLOW; Reduce = REDUCE (above Max Permissible); Watch List = WATCH; Hold = HOLD;
+    /// Block = BLOCK; Exception = the tool's "Exception — B&amp;M Head" (SAP HOLD PEER_EXCEPTION). Reduce and Watch List stay
+    /// their own categories, as in the rest of the tool.
     /// Report only: nothing here changes a decision.
     /// </summary>
     public static class SapInsights
     {
-        public const string Allow = "Allow", Block = "Block", Hold = "Hold", Exception = "Exception";
+        public const string Allow = "Allow", Reduce = "Reduce", Watch = "Watch List", Block = "Block", Hold = "Hold", Exception = "Exception";
         public const string Single = "Single", Multi = "Multi", NewArticle = "New article";
         public const string NotInAm = "(not in Article Master)";
 
@@ -36,8 +37,10 @@ namespace Application.Services.V1.Sap
             return (verdict ?? "").ToUpperInvariant() switch
             {
                 "ALLOW" => Allow,
+                "REDUCE" => Reduce,
+                "WATCH" => Watch,
                 "BLOCK" => Block,
-                "HOLD" or "REDUCE" or "WATCH" => Hold,
+                "HOLD" => Hold,
                 _ => ""
             };
         }
@@ -267,6 +270,8 @@ namespace Application.Services.V1.Sap
                 switch (x.Category)
                 {
                     case Allow: r.Allow++; break;
+                    case Reduce: r.Reduce++; break;
+                    case Watch: r.Watch++; break;
                     case Block: r.Block++; break;
                     case Hold: r.Hold++; break;
                     case Exception: r.Exception++; break;

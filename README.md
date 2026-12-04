@@ -75,8 +75,9 @@ selling at or below it (`BsrPeerRank.Band`; `quartile_` now holds the band).
   "same vendor") turns up within the look-ahead (default 90 days) under a **different** generic article that was allowed
   (incl. Allow – new article), or as an MRA of such an article (MRA file + live). One pair per (blocked option, new
   option), the latest block before it. Report only. API `SapAudit` (`PO_SAP_AUDIT`).
-* **📊 Analytics (admin):** each option (GA + colour) once, on its latest decision in the range; Allow = ALLOW, Block =
-  BLOCK, Exception = Exception – B&M Head, Hold = HOLD / REDUCE / WATCH; view by Brand › Division, buyer, Division Head or
+* **📊 Analytics (admin):** each option (GA + colour) once, on its latest decision in the range; Allow, Reduce, Watch List,
+  Block, Hold (HOLD) and Exception (Exception – B&M Head) each in their own column, Not allowed % = Block + Hold +
+  Exception ÷ Options; view by Brand › Division, buyer, Division Head or
   Category Head (SCR); a number opens those decisions in the Decisions tab. API `SapAnalytics` (`PO_SAP_ANALYTICS`).
 * **MRA Queues:** columns Created on, Colour, Brand type, MC Cd, MC Desc, MRP, Flag, Vendor Cd, Vendor Desc (table + Excel);
   filters Concept, Brand type, MC, MRP, Flag, Colour; search by PO number and vendor; date range on MRA created on /

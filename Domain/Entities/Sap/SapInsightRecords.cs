@@ -64,7 +64,7 @@ namespace Domain.Entities.Sap
         public string VendorName { get; set; } = "";
         /// <summary>"Single", "Multi", "New article" or "" (no item).</summary>
         public string Concept { get; set; } = "";
-        /// <summary>"Allow", "Block", "Hold", "Exception" or "" (not decided).</summary>
+        /// <summary>"Allow", "Reduce", "Watch List", "Hold", "Block", "Exception" or "" (not decided).</summary>
         public string Category { get; set; } = "";
         /// <summary>What to show in the verdict column: the SAP verdict, or "EXCEPTION – B&amp;M HEAD".</summary>
         public string VerdictLabel { get; set; } = "";
@@ -90,7 +90,7 @@ namespace Domain.Entities.Sap
         // ── drill-down from the Analytics tab
         /// <summary>"Single", "Multi", "New article" or empty.</summary>
         public string? Concept { get; set; }
-        /// <summary>"Allow", "Block", "Hold", "Exception", "NotAllowed" or empty.</summary>
+        /// <summary>"Allow", "Reduce", "Watch List", "Hold", "Block", "Exception", "NotAllowed" or empty.</summary>
         public string? Category { get; set; }
         /// <summary>Analytics view ("brand", "buyer", "dh", "ch") and the row key of that view.</summary>
         public string? ViewBy { get; set; }
@@ -201,6 +201,10 @@ namespace Domain.Entities.Sap
         public string Label { get; set; } = "";
         public int Options { get; set; }
         public int Allow { get; set; }
+        /// <summary>REDUCE: allowed only up to Max Permissible.</summary>
+        public int Reduce { get; set; }
+        /// <summary>WATCH: Watch List.</summary>
+        public int Watch { get; set; }
         public int Block { get; set; }
         public int Hold { get; set; }
         public int Exception { get; set; }

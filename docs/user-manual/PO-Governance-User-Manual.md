@@ -585,10 +585,10 @@ article*), and for **MRAs** of such a new article created in the same window (MR
 
 **📊 Analytics — decision counts.** Date range, **Concept** (All / Single / Multi / New article) and **View by**
 (Brand › Division, Buyer, Division Head, Category Head — the owners from the SCR mapping). Tiles: options decided,
-Allow, Block, Hold, Exception – B&M Head (count and %). One table for the chosen view: Options, Allow, Block, Hold,
-Exception, **Not allowed %** (= Block + Hold + Exception ÷ Options) and a total row. Each option (generic article +
-colour) counts **once, on its latest decision** in the period. *Hold* covers every other not-allowed verdict (HOLD,
-REDUCE above Max Permissible, WATCH = Watch List). **Click a number** to see those decisions in the Decisions tab;
+Allow, Reduce, Watch List, Block, Hold, Exception – B&M Head (count and %). One table for the chosen view: Options, Allow,
+Reduce, Watch List, Block, Hold, Exception, **Not allowed %** (= Block + Hold + Exception ÷ Options) and a total row.
+Each option (generic article + colour) counts **once, on its latest decision** in the period. Reduce (allowed up to Max
+Permissible) and Watch List keep their own columns, as everywhere else in the tool. **Click a number** to see those decisions in the Decisions tab;
 **⬇ Excel** = what is on screen.
 
 ### SAP Feed (🔌 SAP Feed tab)

@@ -46,23 +46,25 @@ else
     {
         <div class="pf-note">No Article Master is loaded: every option counts under “(not in Article Master)”. Upload it on Data Setup.</div>
     }
-    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px" data-testid="sn-tiles">
+    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:12px" data-testid="sn-tiles">
         <div class="card" style="padding:10px 14px"><div class="pf-lbl">Options decided</div><button class="sn-num" style="font-size:24px;color:var(--ink)" @onclick='() => Drill("", "")'>@N(t.Options)</button><div class="pf-small pf-muted">article + colour, latest decision</div></div>
         @Tile("Allow", "Allow", t.Allow, t.Options, "#00873E")
+        @Tile("Reduce", "Reduce", t.Reduce, t.Options, "#B45309")
+        @Tile("Watch List", "Watch List", t.Watch, t.Options, "#92400E")
         @Tile("Block", "Block", t.Block, t.Options, "#B91C1C")
-        @Tile("Hold", "Hold", t.Hold, t.Options, "#B45309")
+        @Tile("Hold", "Hold", t.Hold, t.Options, "#B91C1C")
         @Tile("Exception – B&M Head", "Exception", t.Exception, t.Options, "#C2410C")
     </div>
     <div class="card pf-tbl-card">
         <div class="pf-tbl-wrap" style="max-height:64vh">
             <table class="sum-tbl" data-testid="sn-table">
                 <thead>
-                    <tr><th>@ViewLabel</th><th class="r">Options</th><th class="r">Allow</th><th class="r">Block</th><th class="r">Hold</th><th class="r">Exception</th><th class="r">Not allowed %</th><th style="min-width:200px">Mix</th></tr>
+                    <tr><th>@ViewLabel</th><th class="r">Options</th><th class="r">Allow</th><th class="r">Reduce</th><th class="r">Watch List</th><th class="r">Block</th><th class="r">Hold</th><th class="r">Exception</th><th class="r">Not allowed %</th><th style="min-width:200px">Mix</th></tr>
                 </thead>
                 <tbody>
                     @if (_r.Rows.Count == 0)
                     {
-                        <tr><td colspan="8" class="pf-empty">No decision in this range.</td></tr>
+                        <tr><td colspan="10" class="pf-empty">No decision in this range.</td></tr>
                     }
                     @foreach (var r in _r.Rows)
                     {
@@ -70,23 +72,25 @@ else
                             <td style="font-weight:700">@r.Label</td>
                             <td class="r"><button class="sn-num" @onclick='() => Drill(r.Key, "")'>@N(r.Options)</button></td>
                             <td class="r"><button class="sn-num" style="color:#00873E" @onclick='() => Drill(r.Key, "Allow")'>@N(r.Allow)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#B45309" @onclick='() => Drill(r.Key, "Reduce")'>@N(r.Reduce)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#92400E" @onclick='() => Drill(r.Key, "Watch List")'>@N(r.Watch)</button></td>
                             <td class="r"><button class="sn-num" style="color:#B91C1C" @onclick='() => Drill(r.Key, "Block")'>@N(r.Block)</button></td>
-                            <td class="r"><button class="sn-num" style="color:#B45309" @onclick='() => Drill(r.Key, "Hold")'>@N(r.Hold)</button></td>
+                            <td class="r"><button class="sn-num" style="color:#B91C1C" @onclick='() => Drill(r.Key, "Hold")'>@N(r.Hold)</button></td>
                             <td class="r"><button class="sn-num" style="color:#C2410C" @onclick='() => Drill(r.Key, "Exception")'>@N(r.Exception)</button></td>
                             <td class="r"><button class="sn-num" style="font-weight:800" @onclick='() => Drill(r.Key, "NotAllowed")'>@Pct(r.NotAllowedPct)</button></td>
                             <td>@Mix(r)</td>
                         </tr>
                     }
                     <tr style="background:#F4F6FA;font-weight:800" data-testid="sn-total">
-                        <td>Total</td><td class="r">@N(t.Options)</td><td class="r">@N(t.Allow)</td><td class="r">@N(t.Block)</td><td class="r">@N(t.Hold)</td><td class="r">@N(t.Exception)</td><td class="r">@Pct(t.NotAllowedPct)</td><td></td>
+                        <td>Total</td><td class="r">@N(t.Options)</td><td class="r">@N(t.Allow)</td><td class="r">@N(t.Reduce)</td><td class="r">@N(t.Watch)</td><td class="r">@N(t.Block)</td><td class="r">@N(t.Hold)</td><td class="r">@N(t.Exception)</td><td class="r">@Pct(t.NotAllowedPct)</td><td></td>
                     </tr>
                 </tbody>
             </table>
         </div>
     </div>
     <div class="pf-note" style="margin-top:10px">
-        Each option (generic article + colour) is counted once, on its latest decision in the period. Allow = ALLOW; Block = BLOCK; Exception = Exception – B&amp;M Head;
-        Hold = every other not-allowed verdict (HOLD, REDUCE above Max Permissible, WATCH = Watch List). “Not allowed %” = Block + Hold + Exception ÷ Options.
+        Each option (generic article + colour) is counted once, on its latest decision in the period. Allow = ALLOW; Reduce = REDUCE (allowed up to Max Permissible);
+        Watch List = WATCH; Hold = HOLD; Block = BLOCK; Exception = Exception – B&amp;M Head. “Not allowed %” = Block + Hold + Exception ÷ Options.
         Owners come from the SCR mapping (Brand Type + MC + MRP); group from the Article Master. Click a number to see those decisions in the Decisions tab.
     </div>
 }
@@ -136,10 +140,12 @@ else
     {
         if (r.Options == 0) return;
         double W(int v) => v * 100.0 / r.Options;
-        <div class="sn-mix" title="Allow @r.Allow · Block @r.Block · Hold @r.Hold · Exception @r.Exception">
+        <div class="sn-mix" title="Allow @r.Allow · Reduce @r.Reduce · Watch List @r.Watch · Block @r.Block · Hold @r.Hold · Exception @r.Exception">
             <div style="width:@(W(r.Allow).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#22C55E"></div>
+            <div style="width:@(W(r.Reduce).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#FCD34D"></div>
+            <div style="width:@(W(r.Watch).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#D97706"></div>
             <div style="width:@(W(r.Block).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#EF4444"></div>
-            <div style="width:@(W(r.Hold).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#F59E0B"></div>
+            <div style="width:@(W(r.Hold).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#B91C1C"></div>
             <div style="width:@(W(r.Exception).ToString(System.Globalization.CultureInfo.InvariantCulture))%;background:#F97316"></div>
         </div>
     };
@@ -167,8 +173,8 @@ else
     private async Task ExcelAsync()
     {
         if (_r == null) { _err = "Nothing to export"; return; }
-        string[] head = { ViewLabel, "Options", "Allow", "Block", "Hold", "Exception", "Not allowed %" };
-        var rows = _r.Rows.Append(_r.Total).Select(r => new object?[] { r.Label, r.Options, r.Allow, r.Block, r.Hold, r.Exception, r.NotAllowedPct });
+        string[] head = { ViewLabel, "Options", "Allow", "Reduce", "Watch List", "Block", "Hold", "Exception", "Not allowed %" };
+        var rows = _r.Rows.Append(_r.Total).Select(r => new object?[] { r.Label, r.Options, r.Allow, r.Reduce, r.Watch, r.Block, r.Hold, r.Exception, r.NotAllowedPct });
         var concept = _q.Concept is null or "all" ? "all" : _q.Concept.Replace(' ', '-');
         await Files.SaveAsync(XlsxSheet.Build("SAP_Analytics_" + (_r.ViewBy) + "_" + concept + "_" + _q.From + "_to_" + _q.To + ".xlsx", "Analytics", head, rows));
     }

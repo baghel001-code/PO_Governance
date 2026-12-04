@@ -215,7 +215,7 @@ else
         _dq = req;
         _dd = null;
         _drillNote = "From Analytics: " + (string.IsNullOrEmpty(req.ViewKey) ? "all rows" : req.ViewKey) +
-                     (string.IsNullOrEmpty(req.Category) ? "" : " · " + (req.Category == "NotAllowed" ? "not allowed" : req.Category)) +
+                     (string.IsNullOrEmpty(req.Category) ? "" : " · " + (req.Category == "NotAllowed" ? "not allowed (Block + Hold + Exception)" : req.Category)) +
                      (string.IsNullOrEmpty(req.Concept) ? "" : " · " + req.Concept + " concept") + " · latest decision of each option, " + req.From + " to " + req.To;
         await SetTabAsync("decisions");
     }
